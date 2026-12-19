@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Settings - Google Photos Tim Tools</title>
+    <link rel="stylesheet" href="../content/modules/face_tags/face_tags.css">
     <link rel="stylesheet" href="styles.css">
 </head>
 
@@ -162,7 +163,148 @@
                 </div>
             </section>
 
-            <!-- 4. Date Search & Picker -->
+            <!-- 4. Face Tags -->
+            <section class="feature-card" id="card-faceTags">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <div class="card-icon-wrapper" aria-hidden="true">
+                            <span class="card-icon icon-ar-on-you"></span>
+                        </div>
+                        <h2 class="card-title">Face Tags</h2>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="enableFaceTags">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <p class="card-description">
+                    Shows bounding boxes and name labels over detected faces using Google Photos recognition data. Toggle them via <b>Show face tags</b> / <b>Hide face tags</b> in the Info → People header row.
+                </p>
+
+                <div class="nested-settings" id="face-tags-sub-section">
+                    <!-- Clickability settings -->
+                    <div class="ft-click-group">
+                        <div class="nested-row">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsClickableFaces">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Make faces clickable to open the person page</span>
+                            </label>
+                        </div>
+                        <div class="nested-row ft-nested-indent" id="faceTagsOpenInNewTabRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsOpenInNewTab">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Open person page in a new tab</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="ft-section-divider"></div>
+
+                    <!-- Two-column display settings + live preview -->
+                    <div class="face-tags-display-grid">
+                        <div class="face-tags-controls">
+                            <!-- Shared color (applies to both frame and tag) -->
+                            <div class="ft-setting-row" id="faceTagsColorModeRow">
+                                <label class="ft-setting-label" for="faceTagsColorMode">Color</label>
+                                <select id="faceTagsColorMode" class="ft-select">
+                                    <option value="accent">Accent color</option>
+                                    <option value="white">White</option>
+                                    <option value="distinct">Distinct bright color per person</option>
+                                    <option value="custom">Custom color</option>
+                                </select>
+                            </div>
+
+                            <div class="ft-setting-row" id="faceTagsCustomColorRow" style="display: none;">
+                                <span class="ft-setting-label">Custom color</span>
+                                <div class="color-input-group">
+                                    <input type="color" id="faceTagsCustomColorPicker" class="color-preview-btn">
+                                    <input type="text" id="faceTagsCustomColorHex" class="color-hex-input" maxlength="7" placeholder="#00E5FF">
+                                </div>
+                            </div>
+
+                            <div class="ft-controls-divider"></div>
+
+                            <!-- Face frame settings -->
+                            <div class="ft-setting-row">
+                                <label class="ft-setting-label" for="faceTagsFrameStyle">Face frame</label>
+                                <select id="faceTagsFrameStyle" class="ft-select">
+                                    <option value="none">Do not display</option>
+                                    <option value="rect-sharp">Sharp rectangle</option>
+                                    <option value="rect-rounded">Rounded rectangle (Google style)</option>
+                                    <option value="corners">Corner brackets (4 corners)</option>
+                                    <option value="ellipse">Ellipse</option>
+                                </select>
+                            </div>
+
+                            <div class="ft-setting-row" id="faceTagsFrameWidthRow">
+                                <label class="ft-setting-label" for="faceTagsFrameWidthInput">Line thickness</label>
+                                <div class="ft-slider-group">
+                                    <input type="range" id="faceTagsFrameWidthRange" class="ft-range" min="1" max="8" step="0.5">
+                                    <div class="ft-number-wrap">
+                                        <input type="number" id="faceTagsFrameWidthInput" class="ft-number-input" min="1" max="8" step="0.5">
+                                        <span class="ft-unit">px</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ft-controls-divider"></div>
+
+                            <!-- Name tag settings -->
+                            <div class="ft-setting-row">
+                                <label class="ft-setting-label" for="faceTagsLabelPosition">Name tag</label>
+                                <select id="faceTagsLabelPosition" class="ft-select">
+                                    <option value="none">Do not display</option>
+                                    <option value="top-left">Top, left-aligned</option>
+                                    <option value="top-center">Top, centered</option>
+                                    <option value="bottom-left">Bottom, left-aligned</option>
+                                    <option value="bottom-center">Bottom, centered</option>
+                                </select>
+                            </div>
+
+                            <div class="ft-setting-row" id="faceTagsLabelFontSizeRow">
+                                <label class="ft-setting-label" for="faceTagsLabelFontSizeInput">Font size</label>
+                                <div class="ft-slider-group">
+                                    <input type="range" id="faceTagsLabelFontSizeRange" class="ft-range" min="10" max="24" step="1">
+                                    <div class="ft-number-wrap">
+                                        <input type="number" id="faceTagsLabelFontSizeInput" class="ft-number-input" min="10" max="24" step="1">
+                                        <span class="ft-unit">px</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ft-setting-row" id="faceTagsLabelBgStyleRow">
+                                <label class="ft-setting-label" for="faceTagsLabelBgStyle">Tag background</label>
+                                <select id="faceTagsLabelBgStyle" class="ft-select">
+                                    <option value="none">No background (colored text)</option>
+                                    <option value="solid-match">Solid matching rectangle</option>
+                                    <option value="pill-dark">Dark translucent pill</option>
+                                </select>
+                            </div>
+
+                            <div class="ft-setting-row" id="faceTagsUnlabeledTextRow">
+                                <label class="ft-setting-label" for="faceTagsUnlabeledText">Unlabeled face text</label>
+                                <input type="text" id="faceTagsUnlabeledText" class="ft-text-input" maxlength="40" placeholder="Leave empty to hide label">
+                            </div>
+                        </div>
+
+                        <!-- Right column: Live preview on face.svg -->
+                        <div class="face-tags-preview-panel">
+                            <span class="ft-preview-caption">Live preview</span>
+                            <div class="ft-preview-stage" id="faceTagsPreviewStage">
+                                <div class="ft-preview-face-wrap">
+                                    <span class="ft-preview-face-icon" aria-hidden="true"></span>
+                                    <div class="ft-preview-overlay" id="faceTagsPreviewOverlay"></div>
+                                </div>
+                            </div>
+                            <div class="ft-preview-palette" id="faceTagsPreviewPalette" style="display: none;" aria-hidden="true"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. Date Search & Picker -->
             <section class="feature-card" id="card-dateSearch">
                 <div class="card-header">
                     <div class="card-title-group">
@@ -378,6 +520,7 @@
 
     <script src="../core/logger.js"></script>
     <script src="../core/settings.js"></script>
+    <script src="../content/modules/face_tags/face_tags.js"></script>
     <script src="options.js"></script>
 </body>
 

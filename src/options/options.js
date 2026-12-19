@@ -1,5 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
     updateManifestVersion();
+    initCustomDropdowns();
+    initNumberSteppers();
     restoreOptions();
     initMobileBookmarklet();
 });
@@ -31,6 +33,7 @@ const logger = (window.TimTools && window.TimTools.Logger && window.TimTools.Log
 const enableDragInTime = document.getElementById('enableDragInTime');
 const enableSmartArchiving = document.getElementById('enableSmartArchiving');
 const enableKmlExport = document.getElementById('enableKmlExport');
+const enableFaceTags = document.getElementById('enableFaceTags');
 const enableDateSearch = document.getElementById('enableDateSearch');
 const enableUpButton = document.getElementById('enableUpButton');
 const enableDeleteShortcut = document.getElementById('enableDeleteShortcut');
@@ -49,6 +52,32 @@ const kmlCreateSubfolder = document.getElementById('kmlCreateSubfolder');
 const kmlFolderName = document.getElementById('kmlFolderName');
 const kmlFilePrefix = document.getElementById('kmlFilePrefix');
 const folderInputWrapper = document.getElementById('folderInputWrapper');
+
+// Face Tags controls
+const faceTagsSubSection = document.getElementById('face-tags-sub-section');
+const faceTagsClickableFaces = document.getElementById('faceTagsClickableFaces');
+const faceTagsOpenInNewTab = document.getElementById('faceTagsOpenInNewTab');
+const faceTagsOpenInNewTabRow = document.getElementById('faceTagsOpenInNewTabRow');
+const faceTagsColorMode = document.getElementById('faceTagsColorMode');
+const faceTagsColorModeRow = document.getElementById('faceTagsColorModeRow');
+const faceTagsCustomColorRow = document.getElementById('faceTagsCustomColorRow');
+const faceTagsCustomColorPicker = document.getElementById('faceTagsCustomColorPicker');
+const faceTagsCustomColorHex = document.getElementById('faceTagsCustomColorHex');
+const faceTagsFrameStyle = document.getElementById('faceTagsFrameStyle');
+const faceTagsFrameWidthRow = document.getElementById('faceTagsFrameWidthRow');
+const faceTagsFrameWidthRange = document.getElementById('faceTagsFrameWidthRange');
+const faceTagsFrameWidthInput = document.getElementById('faceTagsFrameWidthInput');
+const faceTagsLabelPosition = document.getElementById('faceTagsLabelPosition');
+const faceTagsLabelFontSizeRow = document.getElementById('faceTagsLabelFontSizeRow');
+const faceTagsLabelFontSizeRange = document.getElementById('faceTagsLabelFontSizeRange');
+const faceTagsLabelFontSizeInput = document.getElementById('faceTagsLabelFontSizeInput');
+const faceTagsLabelBgStyle = document.getElementById('faceTagsLabelBgStyle');
+const faceTagsLabelBgStyleRow = document.getElementById('faceTagsLabelBgStyleRow');
+const faceTagsUnlabeledText = document.getElementById('faceTagsUnlabeledText');
+const faceTagsUnlabeledTextRow = document.getElementById('faceTagsUnlabeledTextRow');
+const faceTagsPreviewStage = document.getElementById('faceTagsPreviewStage');
+const faceTagsPreviewOverlay = document.getElementById('faceTagsPreviewOverlay');
+const faceTagsPreviewPalette = document.getElementById('faceTagsPreviewPalette');
 
 const customColorsSubSection = document.getElementById('custom-colors-sub-section');
 const customIconColorDarkPicker = document.getElementById('customIconColorDarkPicker');
@@ -70,6 +99,7 @@ const cards = {
     dragInTime: { toggle: enableDragInTime, card: document.getElementById('card-dragInTime') },
     smartArchiving: { toggle: enableSmartArchiving, card: document.getElementById('card-smartArchiving') },
     kmlExport: { toggle: enableKmlExport, card: document.getElementById('card-kmlExport') },
+    faceTags: { toggle: enableFaceTags, card: document.getElementById('card-faceTags') },
     dateSearch: { toggle: enableDateSearch, card: document.getElementById('card-dateSearch') },
     upButton: { toggle: enableUpButton, card: document.getElementById('card-upButton') },
     deleteShortcut: { toggle: enableDeleteShortcut, card: document.getElementById('card-deleteShortcut') },
@@ -82,6 +112,13 @@ const checkableInputs = [
     enableDragInTime,
     enableSmartArchiving,
     enableKmlExport,
+    enableFaceTags,
+    faceTagsClickableFaces,
+    faceTagsOpenInNewTab,
+    faceTagsColorMode,
+    faceTagsFrameStyle,
+    faceTagsLabelPosition,
+    faceTagsLabelBgStyle,
     enableDateSearch,
     enableUpButton,
     enableDeleteShortcut,
@@ -113,6 +150,61 @@ themeRadios.forEach(radio => {
         debouncedSave();
     });
 });
+
+// Face Tags unlabeled text input
+if (faceTagsUnlabeledText) {
+    faceTagsUnlabeledText.addEventListener('input', () => {
+        updateFaceTagsPreview();
+        debouncedSave();
+    });
+}
+
+// Dual slider <-> number sync helper
+function bindSliderAndNumber(rangeEl, numberEl, min, max, fallback) {
+    if (!rangeEl || !numberEl) return;
+    rangeEl.addEventListener('input', () => {
+        numberEl.value = rangeEl.value;
+        updateFaceTagsPreview();
+        debouncedSave();
+    });
+    numberEl.addEventListener('input', () => {
+        const val = parseFloat(numberEl.value);
+        if (!isNaN(val)) {
+            const clamped = Math.max(min, Math.min(max, val));
+            rangeEl.value = String(clamped);
+            updateFaceTagsPreview();
+            debouncedSave();
+        }
+    });
+    numberEl.addEventListener('blur', () => {
+        const val = parseFloat(numberEl.value);
+        const clamped = isNaN(val) ? fallback : Math.max(min, Math.min(max, val));
+        numberEl.value = String(clamped);
+        rangeEl.value = String(clamped);
+        updateFaceTagsPreview();
+        debouncedSave();
+    });
+}
+
+bindSliderAndNumber(faceTagsFrameWidthRange, faceTagsFrameWidthInput, 1, 8, 2);
+bindSliderAndNumber(faceTagsLabelFontSizeRange, faceTagsLabelFontSizeInput, 10, 24, 13);
+
+// Face Tags custom color picker synchronization
+if (faceTagsCustomColorPicker && faceTagsCustomColorHex) {
+    faceTagsCustomColorPicker.addEventListener('input', () => {
+        faceTagsCustomColorHex.value = faceTagsCustomColorPicker.value.toUpperCase();
+        updateFaceTagsPreview();
+        debouncedSave();
+    });
+    faceTagsCustomColorHex.addEventListener('input', () => {
+        const val = faceTagsCustomColorHex.value.trim();
+        if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
+            faceTagsCustomColorPicker.value = val;
+            updateFaceTagsPreview();
+            debouncedSave();
+        }
+    });
+}
 
 // Color picker synchronization (Dark accent color)
 if (customIconColorDarkPicker && customIconColorDarkHex) {
@@ -182,6 +274,30 @@ function restoreOptions() {
         if (enableDragInTime) enableDragInTime.checked = items.enableDragInTime !== false;
         if (enableSmartArchiving) enableSmartArchiving.checked = items.enableSmartArchiving !== false;
         if (enableKmlExport) enableKmlExport.checked = items.enableKmlExport !== false;
+        if (enableFaceTags) enableFaceTags.checked = items.enableFaceTags !== false;
+        if (faceTagsClickableFaces) faceTagsClickableFaces.checked = items.faceTagsClickableFaces !== false;
+        if (faceTagsOpenInNewTab) faceTagsOpenInNewTab.checked = items.faceTagsOpenInNewTab === true;
+        if (faceTagsColorMode) faceTagsColorMode.value = items.faceTagsColorMode || 'accent';
+
+        const ftCustomColor = items.faceTagsCustomColor || '#00E5FF';
+        if (faceTagsCustomColorPicker) faceTagsCustomColorPicker.value = ftCustomColor;
+        if (faceTagsCustomColorHex) faceTagsCustomColorHex.value = ftCustomColor.toUpperCase();
+
+        if (faceTagsFrameStyle) faceTagsFrameStyle.value = items.faceTagsFrameStyle || 'corners';
+        const ftWidth = items.faceTagsFrameWidth !== undefined ? Number(items.faceTagsFrameWidth) : 2;
+        if (faceTagsFrameWidthRange) faceTagsFrameWidthRange.value = String(ftWidth);
+        if (faceTagsFrameWidthInput) faceTagsFrameWidthInput.value = String(ftWidth);
+
+        if (faceTagsLabelPosition) faceTagsLabelPosition.value = items.faceTagsLabelPosition || 'top-center';
+        const ftFontSize = items.faceTagsLabelFontSize !== undefined ? Number(items.faceTagsLabelFontSize) : 13;
+        if (faceTagsLabelFontSizeRange) faceTagsLabelFontSizeRange.value = String(ftFontSize);
+        if (faceTagsLabelFontSizeInput) faceTagsLabelFontSizeInput.value = String(ftFontSize);
+
+        if (faceTagsLabelBgStyle) faceTagsLabelBgStyle.value = items.faceTagsLabelBgStyle || 'pill-dark';
+        if (faceTagsUnlabeledText) {
+            faceTagsUnlabeledText.value = items.faceTagsUnlabeledText !== undefined ? items.faceTagsUnlabeledText : 'no name';
+        }
+
         if (enableDateSearch) enableDateSearch.checked = items.enableDateSearch !== false;
         if (enableUpButton) enableUpButton.checked = items.enableUpButton !== false;
         if (enableDeleteShortcut) enableDeleteShortcut.checked = items.enableDeleteShortcut !== false;
@@ -308,6 +424,348 @@ function updateUI() {
 
     // 5. Update options page accent colors dynamically
     applyOptionsTheme();
+
+    // 6. Update Face Tags dependent controls and live preview
+    updateFaceTagsUI();
+}
+
+function getFaceTagsPreviewSettings() {
+    const isLight = Boolean(themeRadioLight && themeRadioLight.checked);
+    const isCustomAccent = Boolean(enableCustomIconColors && enableCustomIconColors.checked);
+    return {
+        appTheme: isLight ? 'light' : 'dark',
+        enableCustomIconColors: isCustomAccent,
+        customIconColorDark: customIconColorDarkHex ? customIconColorDarkHex.value : '#709900',
+        customIconColorLight: customIconColorLightHex ? customIconColorLightHex.value : '#B8F500',
+        faceTagsClickableFaces: faceTagsClickableFaces ? faceTagsClickableFaces.checked : true,
+        faceTagsOpenInNewTab: faceTagsOpenInNewTab ? faceTagsOpenInNewTab.checked : false,
+        faceTagsColorMode: faceTagsColorMode ? faceTagsColorMode.value : 'accent',
+        faceTagsCustomColor: faceTagsCustomColorHex ? faceTagsCustomColorHex.value : '#00E5FF',
+        faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',
+        faceTagsFrameWidth: faceTagsFrameWidthInput ? Number(faceTagsFrameWidthInput.value) || 2 : 2,
+        faceTagsLabelPosition: faceTagsLabelPosition ? faceTagsLabelPosition.value : 'top-center',
+        faceTagsLabelFontSize: faceTagsLabelFontSizeInput ? Number(faceTagsLabelFontSizeInput.value) || 13 : 13,
+        faceTagsLabelBgStyle: faceTagsLabelBgStyle ? faceTagsLabelBgStyle.value : 'pill-dark',
+        faceTagsUnlabeledText: faceTagsUnlabeledText ? faceTagsUnlabeledText.value : 'no name'
+    };
+}
+
+// Custom themed dropdowns enhancing all .ft-select elements
+const customDropdownRegistry = [];
+
+function closeAllCustomDropdowns(except = null) {
+    customDropdownRegistry.forEach((entry) => {
+        if (entry !== except) {
+            entry.wrapper.classList.remove('is-open');
+            entry.row?.classList.remove('is-dropdown-open');
+            entry.trigger.setAttribute('aria-expanded', 'false');
+        }
+    });
+}
+
+function syncCustomDropdowns() {
+    customDropdownRegistry.forEach((entry) => {
+        const { select, valueEl, wrapper, items } = entry;
+        const selectedOption = select.options[select.selectedIndex] || select.options[0];
+        valueEl.textContent = selectedOption ? selectedOption.textContent : '';
+        wrapper.classList.toggle('is-disabled', Boolean(select.disabled));
+        entry.trigger.disabled = Boolean(select.disabled);
+        items.forEach(({ li, value }) => {
+            li.classList.toggle('is-selected', value === select.value);
+            li.setAttribute('aria-selected', value === select.value ? 'true' : 'false');
+        });
+    });
+}
+
+function initCustomDropdowns() {
+    const selects = document.querySelectorAll('select.ft-select');
+    if (selects.length === 0) return;
+
+    selects.forEach((select) => {
+        if (select.dataset.enhanced === '1') return;
+        select.dataset.enhanced = '1';
+        select.classList.add('ft-native-select');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'ft-dropdown';
+        const row = select.closest('.ft-setting-row');
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'ft-dropdown-trigger';
+        trigger.setAttribute('aria-haspopup', 'listbox');
+        trigger.setAttribute('aria-expanded', 'false');
+
+        const valueEl = document.createElement('span');
+        valueEl.className = 'ft-dropdown-value';
+
+        const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        chevron.setAttribute('viewBox', '0 0 24 24');
+        chevron.setAttribute('class', 'ft-dropdown-chevron');
+        chevron.setAttribute('fill', 'none');
+        chevron.setAttribute('stroke', 'currentColor');
+        chevron.setAttribute('stroke-width', '2.2');
+        chevron.setAttribute('stroke-linecap', 'round');
+        chevron.setAttribute('stroke-linejoin', 'round');
+        chevron.innerHTML = '<polyline points="6 9 12 15 18 9"></polyline>';
+
+        trigger.appendChild(valueEl);
+        trigger.appendChild(chevron);
+
+        const menu = document.createElement('ul');
+        menu.className = 'ft-dropdown-menu';
+        menu.setAttribute('role', 'listbox');
+
+        const items = [];
+        let focusedIndex = -1;
+
+        const updateFocus = (newIndex) => {
+            if (items.length === 0) return;
+            focusedIndex = (newIndex + items.length) % items.length;
+            items.forEach((it, idx) => it.li.classList.toggle('is-focused', idx === focusedIndex));
+        };
+
+        const chooseValue = (value) => {
+            if (select.value !== value) {
+                select.value = value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            closeAllCustomDropdowns();
+            syncCustomDropdowns();
+            trigger.focus();
+        };
+
+        Array.from(select.options).forEach((opt) => {
+            const li = document.createElement('li');
+            li.className = 'ft-dropdown-option';
+            li.setAttribute('role', 'option');
+
+            const label = document.createElement('span');
+            label.textContent = opt.textContent;
+
+            const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            check.setAttribute('viewBox', '0 0 24 24');
+            check.setAttribute('class', 'ft-dropdown-check');
+            check.setAttribute('fill', 'none');
+            check.setAttribute('stroke', 'currentColor');
+            check.setAttribute('stroke-width', '2.6');
+            check.setAttribute('stroke-linecap', 'round');
+            check.setAttribute('stroke-linejoin', 'round');
+            check.innerHTML = '<polyline points="20 6 9 17 4 12"></polyline>';
+
+            li.appendChild(label);
+            li.appendChild(check);
+
+            li.addEventListener('click', (e) => {
+                e.stopPropagation();
+                chooseValue(opt.value);
+            });
+
+            menu.appendChild(li);
+            items.push({ li, value: opt.value });
+        });
+
+        const entry = { select, wrapper, trigger, valueEl, row, items };
+        customDropdownRegistry.push(entry);
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (select.disabled) return;
+            const willOpen = !wrapper.classList.contains('is-open');
+            closeAllCustomDropdowns(willOpen ? entry : null);
+            wrapper.classList.toggle('is-open', willOpen);
+            row?.classList.toggle('is-dropdown-open', willOpen);
+            trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) {
+                const currentIdx = items.findIndex((it) => it.value === select.value);
+                updateFocus(currentIdx >= 0 ? currentIdx : 0);
+            }
+        });
+
+        trigger.addEventListener('keydown', (e) => {
+            if (select.disabled) return;
+            const isOpen = wrapper.classList.contains('is-open');
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (!isOpen) {
+                    trigger.click();
+                } else {
+                    updateFocus(focusedIndex + (e.key === 'ArrowDown' ? 1 : -1));
+                }
+            } else if (e.key === 'Enter' || e.key === ' ') {
+                if (isOpen && focusedIndex >= 0) {
+                    e.preventDefault();
+                    chooseValue(items[focusedIndex].value);
+                }
+            } else if (e.key === 'Escape' && isOpen) {
+                e.preventDefault();
+                closeAllCustomDropdowns();
+            }
+        });
+
+        wrapper.appendChild(trigger);
+        wrapper.appendChild(menu);
+        select.parentNode.insertBefore(wrapper, select.nextSibling);
+    });
+
+    document.addEventListener('click', () => closeAllCustomDropdowns());
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAllCustomDropdowns();
+    });
+
+    syncCustomDropdowns();
+}
+
+// Custom dark-grey stepper arrows inside .ft-number-wrap
+function initNumberSteppers() {
+    document.querySelectorAll('.ft-number-wrap').forEach((wrap) => {
+        if (wrap.dataset.stepperInit === '1') return;
+        const input = wrap.querySelector('.ft-number-input');
+        if (!input) return;
+        wrap.dataset.stepperInit = '1';
+
+        const steppers = document.createElement('div');
+        steppers.className = 'ft-number-steppers';
+
+        const makeBtn = (dir) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'ft-step-btn';
+            btn.tabIndex = -1;
+            btn.setAttribute('aria-label', dir > 0 ? 'Increase value' : 'Decrease value');
+            btn.innerHTML = dir > 0
+                ? '<svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 6 6 2 10 6"></polyline></svg>'
+                : '<svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 2 6 6 10 2"></polyline></svg>';
+
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (input.disabled) return;
+                const step = parseFloat(input.step) || 1;
+                const min = input.min !== '' ? parseFloat(input.min) : -Infinity;
+                const max = input.max !== '' ? parseFloat(input.max) : Infinity;
+                const current = parseFloat(input.value);
+                const base = isNaN(current) ? (isFinite(min) ? min : 0) : current;
+                const decimals = (String(step).split('.')[1] || '').length;
+                const next = Math.max(min, Math.min(max, Number((base + dir * step).toFixed(decimals))));
+                input.value = String(next);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            return btn;
+        };
+
+        steppers.appendChild(makeBtn(1));
+        steppers.appendChild(makeBtn(-1));
+
+        const unit = wrap.querySelector('.ft-unit');
+        wrap.insertBefore(steppers, unit || null);
+    });
+}
+
+function updateFaceTagsUI() {
+    // Keep settings visible when module toggle is OFF (matches all other modules: card just dims via .disabled)
+    if (faceTagsSubSection) {
+        faceTagsSubSection.style.display = 'block';
+    }
+
+    const clickable = faceTagsClickableFaces ? faceTagsClickableFaces.checked : true;
+    if (faceTagsOpenInNewTabRow && faceTagsOpenInNewTab) {
+        faceTagsOpenInNewTabRow.classList.toggle('is-disabled', !clickable);
+        faceTagsOpenInNewTab.disabled = !clickable;
+    }
+
+    const frameStyle = faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners';
+    const hasFrame = frameStyle !== 'none';
+    const labelPos = faceTagsLabelPosition ? faceTagsLabelPosition.value : 'top-center';
+    const hasLabel = labelPos !== 'none';
+    const hasAnyVisual = hasFrame || hasLabel;
+
+    // Shared color active whenever either frame or label is shown
+    if (faceTagsColorModeRow && faceTagsColorMode) {
+        faceTagsColorModeRow.classList.toggle('is-disabled', !hasAnyVisual);
+        faceTagsColorMode.disabled = !hasAnyVisual;
+    }
+
+    const colorMode = faceTagsColorMode ? faceTagsColorMode.value : 'accent';
+    if (faceTagsCustomColorRow) {
+        faceTagsCustomColorRow.style.display = (colorMode === 'custom') ? 'flex' : 'none';
+        faceTagsCustomColorRow.classList.toggle('is-disabled', !hasAnyVisual);
+    }
+
+    // Frame-dependent controls
+    if (faceTagsFrameWidthRow) {
+        faceTagsFrameWidthRow.classList.toggle('is-disabled', !hasFrame);
+    }
+    if (faceTagsFrameWidthRange) faceTagsFrameWidthRange.disabled = !hasFrame;
+    if (faceTagsFrameWidthInput) faceTagsFrameWidthInput.disabled = !hasFrame;
+
+    // Label-dependent controls
+    if (faceTagsLabelFontSizeRow) {
+        faceTagsLabelFontSizeRow.classList.toggle('is-disabled', !hasLabel);
+    }
+    if (faceTagsLabelFontSizeRange) faceTagsLabelFontSizeRange.disabled = !hasLabel;
+    if (faceTagsLabelFontSizeInput) faceTagsLabelFontSizeInput.disabled = !hasLabel;
+
+    if (faceTagsLabelBgStyleRow && faceTagsLabelBgStyle) {
+        faceTagsLabelBgStyleRow.classList.toggle('is-disabled', !hasLabel);
+        faceTagsLabelBgStyle.disabled = !hasLabel;
+    }
+
+    if (faceTagsUnlabeledTextRow && faceTagsUnlabeledText) {
+        faceTagsUnlabeledTextRow.classList.toggle('is-disabled', !hasLabel);
+        faceTagsUnlabeledText.disabled = !hasLabel;
+    }
+
+    syncCustomDropdowns();
+    updateFaceTagsPreview();
+}
+
+function updateFaceTagsPreview() {
+    if (!faceTagsPreviewOverlay || !window.TimTools?.Modules?.FaceTags?.createFaceBoxElement) return;
+
+    const previewSettings = getFaceTagsPreviewSettings();
+    const isLight = previewSettings.appTheme === 'light';
+    if (faceTagsPreviewStage) {
+        faceTagsPreviewStage.classList.toggle('is-light-theme', isLight);
+    }
+
+    const sampleFace = {
+        clusterId: 'preview-cluster-1',
+        detectionId: 'preview-det-1',
+        bbox: [0, 0, 1, 1],
+        name: 'Alex',
+        isNamed: true,
+        href: null
+    };
+
+    // Temporarily align accent resolution with selected theme radio inside options preview
+    const prevLight = document.documentElement.classList.contains('gp-theme-light');
+    document.documentElement.classList.toggle('gp-theme-light', isLight);
+
+    faceTagsPreviewOverlay.innerHTML = '';
+    const boxEl = window.TimTools.Modules.FaceTags.createFaceBoxElement(sampleFace, previewSettings, {
+        preview: true,
+        colorIndex: 0
+    });
+    faceTagsPreviewOverlay.appendChild(boxEl);
+
+    document.documentElement.classList.toggle('gp-theme-light', prevLight);
+
+    // Show bright distinct palette swatch dots when "distinct" mode is active
+    if (faceTagsPreviewPalette) {
+        const isDistinct = previewSettings.faceTagsColorMode === 'distinct';
+        faceTagsPreviewPalette.style.display = isDistinct ? 'flex' : 'none';
+        if (isDistinct && faceTagsPreviewPalette.children.length === 0) {
+            const palette = window.TimTools.Modules.FaceTags.DISTINCT_PALETTE || [];
+            palette.slice(0, 8).forEach((hex) => {
+                const dot = document.createElement('span');
+                dot.className = 'ft-palette-dot';
+                dot.style.backgroundColor = hex;
+                faceTagsPreviewPalette.appendChild(dot);
+            });
+        }
+    }
 }
 
 function adjustInputWidth(input) {
@@ -336,6 +794,17 @@ function saveOptions() {
         enableDragInTime: enableDragInTime ? enableDragInTime.checked : true,
         enableSmartArchiving: enableSmartArchiving ? enableSmartArchiving.checked : true,
         enableKmlExport: enableKmlExport ? enableKmlExport.checked : true,
+        enableFaceTags: enableFaceTags ? enableFaceTags.checked : true,
+        faceTagsClickableFaces: faceTagsClickableFaces ? faceTagsClickableFaces.checked : true,
+        faceTagsOpenInNewTab: faceTagsOpenInNewTab ? faceTagsOpenInNewTab.checked : false,
+        faceTagsColorMode: faceTagsColorMode ? faceTagsColorMode.value : 'accent',
+        faceTagsCustomColor: faceTagsCustomColorHex ? faceTagsCustomColorHex.value : '#00E5FF',
+        faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',
+        faceTagsFrameWidth: faceTagsFrameWidthInput ? Math.max(1, Math.min(8, Number(faceTagsFrameWidthInput.value) || 2)) : 2,
+        faceTagsLabelPosition: faceTagsLabelPosition ? faceTagsLabelPosition.value : 'top-center',
+        faceTagsLabelFontSize: faceTagsLabelFontSizeInput ? Math.max(10, Math.min(24, Number(faceTagsLabelFontSizeInput.value) || 13)) : 13,
+        faceTagsLabelBgStyle: faceTagsLabelBgStyle ? faceTagsLabelBgStyle.value : 'pill-dark',
+        faceTagsUnlabeledText: faceTagsUnlabeledText ? faceTagsUnlabeledText.value : 'no name',
         enableDateSearch: enableDateSearch ? enableDateSearch.checked : true,
         enableUpButton: enableUpButton ? enableUpButton.checked : true,
         enableDeleteShortcut: enableDeleteShortcut ? enableDeleteShortcut.checked : true,

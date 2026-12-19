@@ -1,0 +1,280 @@
+/* ===================================================
+   Google Photos TimTools - Face Tags Module Styles
+   Shared between Google Photos overlay & Options live preview
+   =================================================== */
+
+/* Info panel "People" header row with right-aligned toggle */
+.gp-face-tags-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+
+.gp-face-tags-toggle {
+    margin-left: auto !important;
+    padding: 3px 8px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: var(--gp-active-accent, #A8C7FA) !important;
+    font-family: "Google Sans", "Google Sans Text", Roboto, Arial, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    letter-spacing: 0.1px !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: background-color 0.16s ease, opacity 0.16s ease !important;
+    flex-shrink: 0 !important;
+}
+
+.gp-face-tags-toggle:hover {
+    background-color: var(--gp-active-accent-12, rgba(168, 199, 250, 0.12)) !important;
+}
+
+.gp-face-tags-toggle:active {
+    background-color: var(--gp-active-accent-20, rgba(168, 199, 250, 0.2)) !important;
+}
+
+.gp-face-tags-toggle:focus-visible {
+    outline: 2px solid var(--gp-active-accent, #A8C7FA) !important;
+    outline-offset: 1px !important;
+}
+
+/* Light theme fallback accent before custom-colors style mounts */
+html.gp-theme-light .gp-face-tags-toggle,
+html.gp-timtools-theme-light .gp-face-tags-toggle {
+    color: var(--gp-active-accent, #0B57D0) !important;
+}
+
+/* Clipped viewport stage covering only the photo viewer area */
+.gp-face-tags-viewport {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 2000;
+}
+
+/* Layer aligned exactly to active img.BiCYpc getBoundingClientRect() */
+.gp-face-tags-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+}
+
+.gp-face-tags-layer.is-ready {
+    opacity: 1;
+}
+
+/* Individual face bounding box */
+.gp-face-box {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: none;
+    --ft-color: var(--gp-active-accent, #A8C7FA);
+    --ft-stroke-width: 2px;
+    --ft-font-size: 13px;
+    --ft-contrast-text: #000000;
+    --ft-label-gap: 6px;
+}
+
+.gp-face-box.is-clickable {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* ── Frame Styles ── */
+.gp-ft-frame {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    pointer-events: none;
+    transition: box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-frame {
+    filter: brightness(1.12);
+}
+
+/* none */
+.gp-ft-frame.style-none {
+    display: none;
+}
+
+/* rect-sharp */
+.gp-ft-frame.style-rect-sharp {
+    border: var(--ft-stroke-width) solid var(--ft-color);
+    border-radius: 0;
+}
+
+/* rect-rounded (Google-style rounded rectangle) */
+.gp-ft-frame.style-rect-rounded {
+    border: var(--ft-stroke-width) solid var(--ft-color);
+    border-radius: clamp(6px, 14%, 18px);
+}
+
+/* ellipse */
+.gp-ft-frame.style-ellipse {
+    border: var(--ft-stroke-width) solid var(--ft-color);
+    border-radius: 50%;
+}
+
+/* corners (4 crisp uniform-thickness corner brackets) */
+.gp-ft-frame.style-corners {
+    border: none;
+}
+
+.gp-ft-corner {
+    position: absolute;
+    width: clamp(10px, 24%, 28px);
+    height: clamp(10px, 24%, 28px);
+    box-sizing: border-box;
+    border-color: var(--ft-color);
+    border-style: solid;
+    border-width: 0;
+    pointer-events: none;
+}
+
+.gp-ft-corner.tl {
+    top: 0;
+    left: 0;
+    border-top-width: var(--ft-stroke-width);
+    border-left-width: var(--ft-stroke-width);
+    border-top-left-radius: 4px;
+}
+
+.gp-ft-corner.tr {
+    top: 0;
+    right: 0;
+    border-top-width: var(--ft-stroke-width);
+    border-right-width: var(--ft-stroke-width);
+    border-top-right-radius: 4px;
+}
+
+.gp-ft-corner.bl {
+    bottom: 0;
+    left: 0;
+    border-bottom-width: var(--ft-stroke-width);
+    border-left-width: var(--ft-stroke-width);
+    border-bottom-left-radius: 4px;
+}
+
+.gp-ft-corner.br {
+    bottom: 0;
+    right: 0;
+    border-bottom-width: var(--ft-stroke-width);
+    border-right-width: var(--ft-stroke-width);
+    border-bottom-right-radius: 4px;
+}
+
+/* ── Name Tag Label ── */
+.gp-ft-label {
+    position: absolute;
+    font-family: "Google Sans", "Google Sans Text", Roboto, Arial, sans-serif;
+    font-size: var(--ft-font-size);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    max-width: max(120px, 180%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    user-select: none;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+
+.gp-face-box.is-clickable .gp-ft-label {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* Label Positions */
+.gp-ft-label.pos-none {
+    display: none;
+}
+
+.gp-ft-label.pos-top-left {
+    bottom: calc(100% + var(--ft-label-gap));
+    left: 0;
+    transform: none;
+}
+
+.gp-ft-label.pos-top-center {
+    bottom: calc(100% + var(--ft-label-gap));
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.gp-ft-label.pos-bottom-left {
+    top: calc(100% + var(--ft-label-gap));
+    left: 0;
+    transform: none;
+}
+
+.gp-ft-label.pos-bottom-center {
+    top: calc(100% + var(--ft-label-gap));
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+/* Auto-flip label inside box if box touches top/bottom viewport edge */
+.gp-ft-label.pos-top-left.is-flipped,
+.gp-ft-label.pos-top-center.is-flipped {
+    bottom: auto;
+    top: 4px;
+}
+
+.gp-ft-label.pos-bottom-left.is-flipped,
+.gp-ft-label.pos-bottom-center.is-flipped {
+    top: auto;
+    bottom: 4px;
+}
+
+/* Label Backgrounds */
+.gp-ft-label.bg-none {
+    background: transparent;
+    color: var(--ft-color);
+    padding: 1px 2px;
+    border-radius: 0;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.65);
+}
+
+.gp-ft-label.bg-solid-match {
+    background: var(--ft-color);
+    color: var(--ft-contrast-text, #000000);
+    padding: 2px 7px;
+    border-radius: 0;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.gp-ft-label.bg-pill-dark {
+    background: rgba(20, 21, 24, 0.78);
+    color: #FFFFFF;
+    padding: 3px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark {
+    background: rgba(20, 21, 24, 0.92);
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-solid-match {
+    filter: brightness(1.08);
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-none {
+    text-decoration: underline;
+}

@@ -117,6 +117,15 @@ window.TimTools = window.TimTools || {};
                 logger.error('Album Quick Remove module missing!');
             }
         }
+
+        if (settings.enableFaceTags) {
+            if (Modules.FaceTags) {
+                Modules.FaceTags.init();
+                logger.log('Face Tags module loaded.');
+            } else {
+                logger.error('Face Tags module missing!');
+            }
+        }
     }
 
     function hexToRgba(hex, alpha) {
@@ -278,6 +287,17 @@ window.TimTools = window.TimTools || {};
             .gp-album-remove-btn, .gp-album-remove-btn svg {
                 color: var(--gp-icon-aqr) !important;
                 stroke: var(--gp-icon-aqr) !important;
+            }
+
+            /* Face Tags Toggle ("Show face tags" / "Hide face tags" in Info -> People) */
+            .gp-face-tags-toggle {
+                color: var(--gp-active-accent) !important;
+            }
+            .gp-face-tags-toggle:hover {
+                background-color: var(--gp-active-accent-12) !important;
+            }
+            .gp-face-tags-toggle:active {
+                background-color: var(--gp-active-accent-20) !important;
             }
 
             /* Fallback toolbar colors before html theme class attaches */
