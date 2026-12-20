@@ -58,11 +58,57 @@ const faceTagsSubSection = document.getElementById('face-tags-sub-section');
 const faceTagsClickableFaces = document.getElementById('faceTagsClickableFaces');
 const faceTagsOpenInNewTab = document.getElementById('faceTagsOpenInNewTab');
 const faceTagsOpenInNewTabRow = document.getElementById('faceTagsOpenInNewTabRow');
-const faceTagsColorMode = document.getElementById('faceTagsColorMode');
-const faceTagsColorModeRow = document.getElementById('faceTagsColorModeRow');
-const faceTagsCustomColorRow = document.getElementById('faceTagsCustomColorRow');
-const faceTagsCustomColorPicker = document.getElementById('faceTagsCustomColorPicker');
-const faceTagsCustomColorHex = document.getElementById('faceTagsCustomColorHex');
+const faceTagsColoringMode = document.getElementById('faceTagsColoringMode');
+const faceTagsColoringModeRow = document.getElementById('faceTagsColoringModeRow');
+const faceTagsSingleColorBlock = document.getElementById('faceTagsSingleColorBlock');
+const faceTagsStatusColorsBlock = document.getElementById('faceTagsStatusColorsBlock');
+const faceTagsPersonPaletteRow = document.getElementById('faceTagsPersonPaletteRow');
+const faceTagsPersonPalette = document.getElementById('faceTagsPersonPalette');
+const faceTagsPhotoStartColorBlock = document.getElementById('faceTagsPhotoStartColorBlock');
+const faceTagsContrastWarning = document.getElementById('faceTagsContrastWarning');
+const faceTagsContrastWarningText = document.getElementById('faceTagsContrastWarningText');
+
+// Reusable color control descriptors (value can be 'accent' or '#RRGGBB')
+const faceTagsColorState = {
+    single: 'accent',
+    statusNamed: 'accent',
+    statusUnnamed: '#FF5252',
+    statusCurrent: '#FFD600',
+    photoStart: '#FF5252'
+};
+
+const faceTagsColorControls = {
+    single: {
+        picker: document.getElementById('faceTagsSingleColorPicker'),
+        hex: document.getElementById('faceTagsSingleColorHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="single"]'),
+        fallback: '#A8C7FA'
+    },
+    statusNamed: {
+        picker: document.getElementById('faceTagsStatusNamedPicker'),
+        hex: document.getElementById('faceTagsStatusNamedHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="statusNamed"]'),
+        fallback: '#A8C7FA'
+    },
+    statusUnnamed: {
+        picker: document.getElementById('faceTagsStatusUnnamedPicker'),
+        hex: document.getElementById('faceTagsStatusUnnamedHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="statusUnnamed"]'),
+        fallback: '#FF5252'
+    },
+    statusCurrent: {
+        picker: document.getElementById('faceTagsStatusCurrentPicker'),
+        hex: document.getElementById('faceTagsStatusCurrentHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="statusCurrent"]'),
+        fallback: '#FFD600'
+    },
+    photoStart: {
+        picker: document.getElementById('faceTagsPhotoStartPicker'),
+        hex: document.getElementById('faceTagsPhotoStartHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="photoStart"]'),
+        fallback: '#FF5252'
+    }
+};
 const faceTagsFrameStyle = document.getElementById('faceTagsFrameStyle');
 const faceTagsFrameWidthRow = document.getElementById('faceTagsFrameWidthRow');
 const faceTagsFrameWidthRange = document.getElementById('faceTagsFrameWidthRange');
@@ -75,8 +121,19 @@ const faceTagsLabelBgStyle = document.getElementById('faceTagsLabelBgStyle');
 const faceTagsLabelBgStyleRow = document.getElementById('faceTagsLabelBgStyleRow');
 const faceTagsUnlabeledText = document.getElementById('faceTagsUnlabeledText');
 const faceTagsUnlabeledTextRow = document.getElementById('faceTagsUnlabeledTextRow');
+const faceTagsShowRemoveOnTag = document.getElementById('faceTagsShowRemoveOnTag');
+const faceTagsShowRemoveOnTagRow = document.getElementById('faceTagsShowRemoveOnTagRow');
+const faceTagsShowRemoveOnTagHoverOnly = document.getElementById('faceTagsShowRemoveOnTagHoverOnly');
+const faceTagsShowRemoveOnTagHoverOnlyRow = document.getElementById('faceTagsShowRemoveOnTagHoverOnlyRow');
+const faceTagsShowRemoveInInfo = document.getElementById('faceTagsShowRemoveInInfo');
+const faceTagsShowRemoveInToolbar = document.getElementById('faceTagsShowRemoveInToolbar');
+const faceTagsRemoveConfirm = document.getElementById('faceTagsRemoveConfirm');
+const faceTagsRemoveConfirmRow = document.getElementById('faceTagsRemoveConfirmRow');
+const faceTagsPreviewCaption = document.getElementById('faceTagsPreviewCaption');
 const faceTagsPreviewStage = document.getElementById('faceTagsPreviewStage');
-const faceTagsPreviewOverlay = document.getElementById('faceTagsPreviewOverlay');
+const faceTagsPreviewOverlayCurrent = document.getElementById('faceTagsPreviewOverlayCurrent');
+const faceTagsPreviewOverlayNamed = document.getElementById('faceTagsPreviewOverlayNamed');
+const faceTagsPreviewOverlayUnnamed = document.getElementById('faceTagsPreviewOverlayUnnamed');
 const faceTagsPreviewPalette = document.getElementById('faceTagsPreviewPalette');
 
 const customColorsSubSection = document.getElementById('custom-colors-sub-section');
@@ -115,7 +172,13 @@ const checkableInputs = [
     enableFaceTags,
     faceTagsClickableFaces,
     faceTagsOpenInNewTab,
-    faceTagsColorMode,
+    faceTagsShowRemoveOnTag,
+    faceTagsShowRemoveOnTagHoverOnly,
+    faceTagsShowRemoveInInfo,
+    faceTagsShowRemoveInToolbar,
+    faceTagsRemoveConfirm,
+    faceTagsColoringMode,
+    faceTagsPersonPalette,
     faceTagsFrameStyle,
     faceTagsLabelPosition,
     faceTagsLabelBgStyle,
@@ -189,22 +252,125 @@ function bindSliderAndNumber(rangeEl, numberEl, min, max, fallback) {
 bindSliderAndNumber(faceTagsFrameWidthRange, faceTagsFrameWidthInput, 1, 8, 2);
 bindSliderAndNumber(faceTagsLabelFontSizeRange, faceTagsLabelFontSizeInput, 10, 24, 13);
 
-// Face Tags custom color picker synchronization
-if (faceTagsCustomColorPicker && faceTagsCustomColorHex) {
-    faceTagsCustomColorPicker.addEventListener('input', () => {
-        faceTagsCustomColorHex.value = faceTagsCustomColorPicker.value.toUpperCase();
-        updateFaceTagsPreview();
-        debouncedSave();
-    });
-    faceTagsCustomColorHex.addEventListener('input', () => {
-        const val = faceTagsCustomColorHex.value.trim();
-        if (/^#[0-9A-Fa-f]{6}$/.test(val)) {
-            faceTagsCustomColorPicker.value = val;
-            updateFaceTagsPreview();
-            debouncedSave();
+// Resolve active accent hex for current Options theme preview
+function getOptionsActiveAccentHex() {
+    const isLight = Boolean(themeRadioLight && themeRadioLight.checked);
+    const isCustom = Boolean(enableCustomIconColors && enableCustomIconColors.checked);
+    if (isCustom) {
+        const val = isLight
+            ? (customIconColorDarkHex && customIconColorDarkHex.value)
+            : (customIconColorLightHex && customIconColorLightHex.value);
+        if (val && /^#[0-9A-Fa-f]{6}$/.test(val.trim())) return val.trim().toUpperCase();
+    }
+    return isLight ? '#0B57D0' : '#A8C7FA';
+}
+
+function syncFaceTagsColorControlsUI() {
+    const accentHex = getOptionsActiveAccentHex();
+    Object.keys(faceTagsColorControls).forEach((key) => {
+        const ctrl = faceTagsColorControls[key];
+        const stateVal = faceTagsColorState[key] || 'accent';
+        const resolved = stateVal === 'accent' ? accentHex : stateVal.toUpperCase();
+
+        if (ctrl.picker && /^#[0-9A-Fa-f]{6}$/.test(resolved)) {
+            ctrl.picker.value = resolved;
+        }
+        if (ctrl.hex && document.activeElement !== ctrl.hex) {
+            ctrl.hex.value = stateVal === 'accent' ? 'ACCENT' : resolved;
+        }
+        if (ctrl.presets) {
+            ctrl.presets.querySelectorAll('.ft-preset-chip').forEach((chip) => {
+                const chipVal = chip.getAttribute('data-value') || '';
+                const isAccent = chipVal === 'accent';
+                if (isAccent) {
+                    const dot = chip.querySelector('.ft-preset-dot');
+                    if (dot) dot.style.backgroundColor = accentHex;
+                }
+                const matches = isAccent
+                    ? stateVal === 'accent'
+                    : (stateVal !== 'accent' && stateVal.toUpperCase() === chipVal.toUpperCase());
+                chip.classList.toggle('is-active', matches);
+            });
         }
     });
+
+    // Update distinctness warning for Mode 2 (By status)
+    if (faceTagsContrastWarning && faceTagsContrastWarningText && window.TimTools?.Modules?.FaceTags?.getColorDeltaE) {
+        const mode = faceTagsColoringMode ? faceTagsColoringMode.value : 'single';
+        const threshold = window.TimTools.Modules.FaceTags.DISTINCT_WARNING_THRESHOLD || 38;
+        if (mode !== 'status') {
+            faceTagsContrastWarning.style.display = 'none';
+            return;
+        }
+        const resolveHex = (k, fb) => (faceTagsColorState[k] === 'accent' ? accentHex : (faceTagsColorState[k] || fb));
+        const entries = [
+            { name: 'Named', hex: resolveHex('statusNamed', accentHex) },
+            { name: 'Unnamed', hex: resolveHex('statusUnnamed', '#FF5252') },
+            { name: 'Current', hex: resolveHex('statusCurrent', '#FFD600') }
+        ];
+        const closePairs = [];
+        for (let i = 0; i < entries.length; i++) {
+            for (let j = i + 1; j < entries.length; j++) {
+                const dist = window.TimTools.Modules.FaceTags.getColorDeltaE(entries[i].hex, entries[j].hex);
+                if (dist < threshold) {
+                    closePairs.push(`${entries[i].name} & ${entries[j].name}`);
+                }
+            }
+        }
+        if (closePairs.length > 0) {
+            faceTagsContrastWarningText.textContent = `Colors are too similar (${closePairs.join(', ')}).`;
+            faceTagsContrastWarning.style.display = 'flex';
+        } else {
+            faceTagsContrastWarning.style.display = 'none';
+        }
+    }
 }
+
+// Bind all 5 Face Tags color picker + preset chip groups
+Object.keys(faceTagsColorControls).forEach((key) => {
+    const ctrl = faceTagsColorControls[key];
+    if (ctrl.picker) {
+        ctrl.picker.addEventListener('input', () => {
+            const val = ctrl.picker.value.toUpperCase();
+            faceTagsColorState[key] = val;
+            if (ctrl.hex) ctrl.hex.value = val;
+            syncFaceTagsColorControlsUI();
+            updateFaceTagsPreview();
+            debouncedSave();
+        });
+    }
+    if (ctrl.hex) {
+        ctrl.hex.addEventListener('input', () => {
+            const raw = ctrl.hex.value.trim().toUpperCase();
+            if (raw === 'ACCENT') {
+                faceTagsColorState[key] = 'accent';
+                syncFaceTagsColorControlsUI();
+                updateFaceTagsPreview();
+                debouncedSave();
+            } else if (/^#[0-9A-F]{6}$/.test(raw)) {
+                faceTagsColorState[key] = raw;
+                if (ctrl.picker) ctrl.picker.value = raw;
+                syncFaceTagsColorControlsUI();
+                updateFaceTagsPreview();
+                debouncedSave();
+            }
+        });
+        ctrl.hex.addEventListener('blur', () => {
+            syncFaceTagsColorControlsUI();
+        });
+    }
+    if (ctrl.presets) {
+        ctrl.presets.querySelectorAll('.ft-preset-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                const val = chip.getAttribute('data-value') || 'accent';
+                faceTagsColorState[key] = val === 'accent' ? 'accent' : val.toUpperCase();
+                syncFaceTagsColorControlsUI();
+                updateFaceTagsPreview();
+                debouncedSave();
+            });
+        });
+    }
+});
 
 // Color picker synchronization (Dark accent color)
 if (customIconColorDarkPicker && customIconColorDarkHex) {
@@ -277,11 +443,14 @@ function restoreOptions() {
         if (enableFaceTags) enableFaceTags.checked = items.enableFaceTags !== false;
         if (faceTagsClickableFaces) faceTagsClickableFaces.checked = items.faceTagsClickableFaces !== false;
         if (faceTagsOpenInNewTab) faceTagsOpenInNewTab.checked = items.faceTagsOpenInNewTab === true;
-        if (faceTagsColorMode) faceTagsColorMode.value = items.faceTagsColorMode || 'accent';
+        if (faceTagsColoringMode) faceTagsColoringMode.value = items.faceTagsColoringMode || 'single';
+        if (faceTagsPersonPalette) faceTagsPersonPalette.value = items.faceTagsPersonPalette || 'all';
 
-        const ftCustomColor = items.faceTagsCustomColor || '#00E5FF';
-        if (faceTagsCustomColorPicker) faceTagsCustomColorPicker.value = ftCustomColor;
-        if (faceTagsCustomColorHex) faceTagsCustomColorHex.value = ftCustomColor.toUpperCase();
+        faceTagsColorState.single = items.faceTagsSingleColor || 'accent';
+        faceTagsColorState.statusNamed = items.faceTagsStatusNamedColor || 'accent';
+        faceTagsColorState.statusUnnamed = items.faceTagsStatusUnnamedColor || '#FF5252';
+        faceTagsColorState.statusCurrent = items.faceTagsStatusCurrentColor || '#FFD600';
+        faceTagsColorState.photoStart = items.faceTagsPhotoStartColor || '#FF5252';
 
         if (faceTagsFrameStyle) faceTagsFrameStyle.value = items.faceTagsFrameStyle || 'corners';
         const ftWidth = items.faceTagsFrameWidth !== undefined ? Number(items.faceTagsFrameWidth) : 2;
@@ -297,6 +466,11 @@ function restoreOptions() {
         if (faceTagsUnlabeledText) {
             faceTagsUnlabeledText.value = items.faceTagsUnlabeledText !== undefined ? items.faceTagsUnlabeledText : 'no name';
         }
+        if (faceTagsShowRemoveOnTag) faceTagsShowRemoveOnTag.checked = items.faceTagsShowRemoveOnTag === true;
+        if (faceTagsShowRemoveOnTagHoverOnly) faceTagsShowRemoveOnTagHoverOnly.checked = items.faceTagsShowRemoveOnTagHoverOnly === true;
+        if (faceTagsShowRemoveInInfo) faceTagsShowRemoveInInfo.checked = items.faceTagsShowRemoveInInfo === true;
+        if (faceTagsShowRemoveInToolbar) faceTagsShowRemoveInToolbar.checked = items.faceTagsShowRemoveInToolbar === true;
+        if (faceTagsRemoveConfirm) faceTagsRemoveConfirm.checked = items.faceTagsRemoveConfirm !== false;
 
         if (enableDateSearch) enableDateSearch.checked = items.enableDateSearch !== false;
         if (enableUpButton) enableUpButton.checked = items.enableUpButton !== false;
@@ -439,14 +613,21 @@ function getFaceTagsPreviewSettings() {
         customIconColorLight: customIconColorLightHex ? customIconColorLightHex.value : '#B8F500',
         faceTagsClickableFaces: faceTagsClickableFaces ? faceTagsClickableFaces.checked : true,
         faceTagsOpenInNewTab: faceTagsOpenInNewTab ? faceTagsOpenInNewTab.checked : false,
-        faceTagsColorMode: faceTagsColorMode ? faceTagsColorMode.value : 'accent',
-        faceTagsCustomColor: faceTagsCustomColorHex ? faceTagsCustomColorHex.value : '#00E5FF',
+        faceTagsColoringMode: faceTagsColoringMode ? faceTagsColoringMode.value : 'single',
+        faceTagsSingleColor: faceTagsColorState.single || 'accent',
+        faceTagsStatusNamedColor: faceTagsColorState.statusNamed || 'accent',
+        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
+        faceTagsStatusCurrentColor: faceTagsColorState.statusCurrent || '#FFD600',
+        faceTagsPersonPalette: faceTagsPersonPalette ? faceTagsPersonPalette.value : 'all',
+        faceTagsPhotoStartColor: faceTagsColorState.photoStart || '#FF5252',
         faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',
         faceTagsFrameWidth: faceTagsFrameWidthInput ? Number(faceTagsFrameWidthInput.value) || 2 : 2,
         faceTagsLabelPosition: faceTagsLabelPosition ? faceTagsLabelPosition.value : 'top-center',
         faceTagsLabelFontSize: faceTagsLabelFontSizeInput ? Number(faceTagsLabelFontSizeInput.value) || 13 : 13,
         faceTagsLabelBgStyle: faceTagsLabelBgStyle ? faceTagsLabelBgStyle.value : 'pill-dark',
-        faceTagsUnlabeledText: faceTagsUnlabeledText ? faceTagsUnlabeledText.value : 'no name'
+        faceTagsUnlabeledText: faceTagsUnlabeledText ? faceTagsUnlabeledText.value : 'no name',
+        faceTagsShowRemoveOnTag: faceTagsShowRemoveOnTag ? faceTagsShowRemoveOnTag.checked : false,
+        faceTagsShowRemoveOnTagHoverOnly: faceTagsShowRemoveOnTagHoverOnly ? faceTagsShowRemoveOnTagHoverOnly.checked : false
     };
 }
 
@@ -495,8 +676,24 @@ function initCustomDropdowns() {
         const trigger = document.createElement('button');
         trigger.type = 'button';
         trigger.className = 'ft-dropdown-trigger';
+        if (select.id) {
+            trigger.id = `${select.id}Trigger`;
+        }
         trigger.setAttribute('aria-haspopup', 'listbox');
         trigger.setAttribute('aria-expanded', 'false');
+
+        // Re-bind matching <label for="..."> to the custom trigger so clicking the title opens our styled dropdown (never native <select>)
+        if (select.id) {
+            const labelEl = document.querySelector(`label[for="${select.id}"]`);
+            if (labelEl) {
+                labelEl.htmlFor = trigger.id;
+                labelEl.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    trigger.click();
+                });
+            }
+        }
 
         const valueEl = document.createElement('span');
         valueEl.className = 'ft-dropdown-value';
@@ -681,17 +878,32 @@ function updateFaceTagsUI() {
     const hasLabel = labelPos !== 'none';
     const hasAnyVisual = hasFrame || hasLabel;
 
-    // Shared color active whenever either frame or label is shown
-    if (faceTagsColorModeRow && faceTagsColorMode) {
-        faceTagsColorModeRow.classList.toggle('is-disabled', !hasAnyVisual);
-        faceTagsColorMode.disabled = !hasAnyVisual;
+    // Shared coloring controls active whenever either frame or label is shown
+    if (faceTagsColoringModeRow && faceTagsColoringMode) {
+        faceTagsColoringModeRow.classList.toggle('is-disabled', !hasAnyVisual);
+        faceTagsColoringMode.disabled = !hasAnyVisual;
     }
 
-    const colorMode = faceTagsColorMode ? faceTagsColorMode.value : 'accent';
-    if (faceTagsCustomColorRow) {
-        faceTagsCustomColorRow.style.display = (colorMode === 'custom') ? 'flex' : 'none';
-        faceTagsCustomColorRow.classList.toggle('is-disabled', !hasAnyVisual);
+    const coloringMode = faceTagsColoringMode ? faceTagsColoringMode.value : 'single';
+    if (faceTagsSingleColorBlock) {
+        faceTagsSingleColorBlock.style.display = (coloringMode === 'single') ? 'flex' : 'none';
+        faceTagsSingleColorBlock.classList.toggle('is-disabled', !hasAnyVisual);
     }
+    if (faceTagsStatusColorsBlock) {
+        faceTagsStatusColorsBlock.style.display = (coloringMode === 'status') ? 'flex' : 'none';
+        faceTagsStatusColorsBlock.classList.toggle('is-disabled', !hasAnyVisual);
+    }
+    if (faceTagsPersonPaletteRow && faceTagsPersonPalette) {
+        faceTagsPersonPaletteRow.style.display = (coloringMode === 'per-person') ? 'flex' : 'none';
+        faceTagsPersonPaletteRow.classList.toggle('is-disabled', !hasAnyVisual);
+        faceTagsPersonPalette.disabled = !hasAnyVisual;
+    }
+    if (faceTagsPhotoStartColorBlock) {
+        faceTagsPhotoStartColorBlock.style.display = (coloringMode === 'per-photo') ? 'flex' : 'none';
+        faceTagsPhotoStartColorBlock.classList.toggle('is-disabled', !hasAnyVisual);
+    }
+
+    syncFaceTagsColorControlsUI();
 
     // Frame-dependent controls
     if (faceTagsFrameWidthRow) {
@@ -717,53 +929,160 @@ function updateFaceTagsUI() {
         faceTagsUnlabeledText.disabled = !hasLabel;
     }
 
+    if (faceTagsShowRemoveOnTagRow && faceTagsShowRemoveOnTag) {
+        faceTagsShowRemoveOnTagRow.classList.toggle('is-disabled', !hasLabel);
+        faceTagsShowRemoveOnTag.disabled = !hasLabel;
+    }
+
+    const canHoverOnly = Boolean(hasLabel && faceTagsShowRemoveOnTag && faceTagsShowRemoveOnTag.checked);
+    if (faceTagsShowRemoveOnTagHoverOnlyRow && faceTagsShowRemoveOnTagHoverOnly) {
+        faceTagsShowRemoveOnTagHoverOnlyRow.classList.toggle('is-disabled', !canHoverOnly);
+        faceTagsShowRemoveOnTagHoverOnly.disabled = !canHoverOnly;
+    }
+
+    const hasAnyRemoveBtn = Boolean(
+        canHoverOnly
+        || (faceTagsShowRemoveInInfo && faceTagsShowRemoveInInfo.checked)
+        || (faceTagsShowRemoveInToolbar && faceTagsShowRemoveInToolbar.checked)
+    );
+    if (faceTagsRemoveConfirmRow && faceTagsRemoveConfirm) {
+        faceTagsRemoveConfirmRow.classList.toggle('is-disabled', !hasAnyRemoveBtn);
+        faceTagsRemoveConfirm.disabled = !hasAnyRemoveBtn;
+    }
+
+    if (faceTagsPreviewCaption) {
+        const hoverModeActive = Boolean(
+            canHoverOnly
+            && faceTagsShowRemoveOnTagHoverOnly
+            && faceTagsShowRemoveOnTagHoverOnly.checked
+        );
+        faceTagsPreviewCaption.textContent = hoverModeActive ? 'Live preview (hover to test)' : 'Live preview';
+    }
+
     syncCustomDropdowns();
     updateFaceTagsPreview();
 }
 
 function updateFaceTagsPreview() {
-    if (!faceTagsPreviewOverlay || !window.TimTools?.Modules?.FaceTags?.createFaceBoxElement) return;
+    if (!window.TimTools?.Modules?.FaceTags?.createFaceBoxElement) return;
+    if (!faceTagsPreviewOverlayCurrent || !faceTagsPreviewOverlayNamed || !faceTagsPreviewOverlayUnnamed) return;
 
+    const ft = window.TimTools.Modules.FaceTags;
     const previewSettings = getFaceTagsPreviewSettings();
     const isLight = previewSettings.appTheme === 'light';
     if (faceTagsPreviewStage) {
         faceTagsPreviewStage.classList.toggle('is-light-theme', isLight);
     }
 
-    const sampleFace = {
-        clusterId: 'preview-cluster-1',
-        detectionId: 'preview-det-1',
-        bbox: [0, 0, 1, 1],
-        name: 'Alex',
-        isNamed: true,
-        href: null
-    };
+    const previewFaces = [
+        {
+            overlay: faceTagsPreviewOverlayCurrent,
+            face: { clusterId: 'preview-cluster-1', detectionId: 'preview-det-1', bbox: [0, 0, 1, 1], name: 'Alex', isNamed: true, href: null },
+            isCurrentPerson: true,
+            colorIndex: 0
+        },
+        {
+            overlay: faceTagsPreviewOverlayNamed,
+            face: { clusterId: 'preview-cluster-petryk', detectionId: 'preview-det-2', bbox: [0, 0, 1, 1], name: 'Petryk', isNamed: true, href: null },
+            isCurrentPerson: false,
+            colorIndex: 1
+        },
+        {
+            overlay: faceTagsPreviewOverlayUnnamed,
+            face: { clusterId: 'preview-cluster-unnamed', detectionId: 'preview-det-3', bbox: [0, 0, 1, 1], name: null, isNamed: false, href: null },
+            isCurrentPerson: false,
+            colorIndex: 2
+        }
+    ];
 
     // Temporarily align accent resolution with selected theme radio inside options preview
     const prevLight = document.documentElement.classList.contains('gp-theme-light');
     document.documentElement.classList.toggle('gp-theme-light', isLight);
 
-    faceTagsPreviewOverlay.innerHTML = '';
-    const boxEl = window.TimTools.Modules.FaceTags.createFaceBoxElement(sampleFace, previewSettings, {
-        preview: true,
-        colorIndex: 0
+    const photoColors = (previewSettings.faceTagsColoringMode === 'per-photo' && typeof ft.generateDistinctPhotoColors === 'function')
+        ? ft.generateDistinctPhotoColors(
+            ft.resolveSettingColorHex(previewSettings.faceTagsPhotoStartColor, previewSettings, '#FF5252'),
+            previewFaces.length
+        )
+        : null;
+
+    previewFaces.forEach(({ overlay, face, isCurrentPerson, colorIndex }) => {
+        overlay.innerHTML = '';
+        const boxEl = ft.createFaceBoxElement(face, previewSettings, {
+            preview: true,
+            colorIndex,
+            isCurrentPerson,
+            photoColors
+        });
+
+        // Compute exact pixel-round crosshair geometry for rectangular preview wraps
+        if (previewSettings.faceTagsFrameStyle === 'crosshair') {
+            const w = overlay.clientWidth || overlay.parentElement?.offsetWidth || 68;
+            const h = overlay.clientHeight || overlay.parentElement?.offsetHeight || 88;
+            const diameter = Math.max(w, h);
+            const svgSize = diameter * 1.5;
+            const outerHalfY = diameter * (2 / 3);
+            const gapExtraY = Math.max(0, outerHalfY - h * 0.5);
+            boxEl.style.setProperty('--ft-crosshair-size', `${Math.round(svgSize * 10) / 10}px`);
+            boxEl.style.setProperty('--ft-crosshair-gap-y', `${Math.round(gapExtraY * 10) / 10}px`);
+        }
+
+        overlay.appendChild(boxEl);
     });
-    faceTagsPreviewOverlay.appendChild(boxEl);
 
     document.documentElement.classList.toggle('gp-theme-light', prevLight);
 
-    // Show bright distinct palette swatch dots when "distinct" mode is active
+    // Render adaptive palette / status / sequence legend below the preview stage
     if (faceTagsPreviewPalette) {
-        const isDistinct = previewSettings.faceTagsColorMode === 'distinct';
-        faceTagsPreviewPalette.style.display = isDistinct ? 'flex' : 'none';
-        if (isDistinct && faceTagsPreviewPalette.children.length === 0) {
-            const palette = window.TimTools.Modules.FaceTags.DISTINCT_PALETTE || [];
-            palette.slice(0, 8).forEach((hex) => {
+        const ft = window.TimTools.Modules.FaceTags;
+        const mode = previewSettings.faceTagsColoringMode || 'single';
+        faceTagsPreviewPalette.innerHTML = '';
+
+        if (mode === 'status') {
+            faceTagsPreviewPalette.style.display = 'flex';
+            const items = [
+                { label: 'Named', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusNamedColor, previewSettings, getOptionsActiveAccentHex()) },
+                { label: 'Unnamed', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusUnnamedColor, previewSettings, '#FF5252') },
+                { label: 'Current', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusCurrentColor, previewSettings, '#FFD600') }
+            ];
+            items.forEach(({ label, hex }) => {
+                const wrap = document.createElement('span');
+                wrap.className = 'ft-palette-status-item';
                 const dot = document.createElement('span');
                 dot.className = 'ft-palette-dot';
                 dot.style.backgroundColor = hex;
+                const text = document.createElement('span');
+                text.textContent = label;
+                wrap.appendChild(dot);
+                wrap.appendChild(text);
+                faceTagsPreviewPalette.appendChild(wrap);
+            });
+        } else if (mode === 'per-person' && typeof ft.generatePersonColor === 'function') {
+            faceTagsPreviewPalette.style.display = 'flex';
+            const sampleIds = [
+                'preview-cluster-1', 'cluster-alpha', 'cluster-beta', 'cluster-gamma',
+                'cluster-delta', 'cluster-epsilon', 'cluster-zeta', 'cluster-eta'
+            ];
+            sampleIds.forEach((id) => {
+                const dot = document.createElement('span');
+                dot.className = 'ft-palette-dot';
+                dot.style.backgroundColor = ft.generatePersonColor(id, previewSettings.faceTagsPersonPalette || 'all');
                 faceTagsPreviewPalette.appendChild(dot);
             });
+        } else if (mode === 'per-photo' && typeof ft.generateDistinctPhotoColors === 'function') {
+            faceTagsPreviewPalette.style.display = 'flex';
+            const startHex = ft.resolveSettingColorHex(previewSettings.faceTagsPhotoStartColor, previewSettings, '#FF5252');
+            const seq = ft.generateDistinctPhotoColors(startHex, 6);
+            seq.forEach((hex, idx) => {
+                const badge = document.createElement('span');
+                badge.className = 'ft-palette-indexed';
+                badge.style.backgroundColor = hex;
+                badge.style.color = ft.getContrastTextColor(hex);
+                badge.textContent = String(idx + 1);
+                faceTagsPreviewPalette.appendChild(badge);
+            });
+        } else {
+            faceTagsPreviewPalette.style.display = 'none';
         }
     }
 }
@@ -797,14 +1116,24 @@ function saveOptions() {
         enableFaceTags: enableFaceTags ? enableFaceTags.checked : true,
         faceTagsClickableFaces: faceTagsClickableFaces ? faceTagsClickableFaces.checked : true,
         faceTagsOpenInNewTab: faceTagsOpenInNewTab ? faceTagsOpenInNewTab.checked : false,
-        faceTagsColorMode: faceTagsColorMode ? faceTagsColorMode.value : 'accent',
-        faceTagsCustomColor: faceTagsCustomColorHex ? faceTagsCustomColorHex.value : '#00E5FF',
+        faceTagsColoringMode: faceTagsColoringMode ? faceTagsColoringMode.value : 'single',
+        faceTagsSingleColor: faceTagsColorState.single || 'accent',
+        faceTagsStatusNamedColor: faceTagsColorState.statusNamed || 'accent',
+        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
+        faceTagsStatusCurrentColor: faceTagsColorState.statusCurrent || '#FFD600',
+        faceTagsPersonPalette: faceTagsPersonPalette ? faceTagsPersonPalette.value : 'all',
+        faceTagsPhotoStartColor: faceTagsColorState.photoStart || '#FF5252',
         faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',
         faceTagsFrameWidth: faceTagsFrameWidthInput ? Math.max(1, Math.min(8, Number(faceTagsFrameWidthInput.value) || 2)) : 2,
         faceTagsLabelPosition: faceTagsLabelPosition ? faceTagsLabelPosition.value : 'top-center',
         faceTagsLabelFontSize: faceTagsLabelFontSizeInput ? Math.max(10, Math.min(24, Number(faceTagsLabelFontSizeInput.value) || 13)) : 13,
         faceTagsLabelBgStyle: faceTagsLabelBgStyle ? faceTagsLabelBgStyle.value : 'pill-dark',
         faceTagsUnlabeledText: faceTagsUnlabeledText ? faceTagsUnlabeledText.value : 'no name',
+        faceTagsShowRemoveOnTag: faceTagsShowRemoveOnTag ? faceTagsShowRemoveOnTag.checked : false,
+        faceTagsShowRemoveOnTagHoverOnly: faceTagsShowRemoveOnTagHoverOnly ? faceTagsShowRemoveOnTagHoverOnly.checked : false,
+        faceTagsShowRemoveInInfo: faceTagsShowRemoveInInfo ? faceTagsShowRemoveInInfo.checked : false,
+        faceTagsShowRemoveInToolbar: faceTagsShowRemoveInToolbar ? faceTagsShowRemoveInToolbar.checked : false,
+        faceTagsRemoveConfirm: faceTagsRemoveConfirm ? faceTagsRemoveConfirm.checked : true,
         enableDateSearch: enableDateSearch ? enableDateSearch.checked : true,
         enableUpButton: enableUpButton ? enableUpButton.checked : true,
         enableDeleteShortcut: enableDeleteShortcut ? enableDeleteShortcut.checked : true,

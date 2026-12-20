@@ -14,33 +14,36 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             error: (...args) => console.error('[GP-TimTools][FaceTags]', ...args)
         };
 
-    const SESSION_VISIBLE_KEY = 'gp_timtools_face_tags_visible';
+    const BROWSER_VISIBLE_KEY = 'gp_timtools_face_tags_visible';
     const MAX_CACHE_ENTRIES = 150;
-    const DISTINCT_PALETTE = [
-        '#4FC3F7', // Cyan Blue
-        '#81C784', // Soft Green
-        '#FFB74D', // Amber
-        '#F06292', // Pink
-        '#BA68C8', // Purple
-        '#FFF176', // Yellow
-        '#4DB6AC', // Teal
-        '#FF8A65', // Coral
-        '#90CAF9', // Light Blue
-        '#AED581'  // Lime
-    ];
+    const DISTINCT_WARNING_THRESHOLD = 38;
+
+    const PERSON_OFF_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.78,22.63L17.15,20H4V17.2q0-0.85 0.44-1.56q0.44-0.71 1.16-1.09q1.13-0.57 2.29-0.92q1.16-0.35 2.36-0.53L1.38,4.22L2.8,2.8L21.2,21.2l-1.43,1.43ZM6,18h9.15l-3-3q-0.05,0-0.07,0T12,15q-1.4,0-2.78,0.34T6.5,16.35Q6.28,16.48 6.14,16.7Q6,16.93 6,17.2V18Zm12.4-3.45q0.72,0.35 1.15,1.06q0.43,0.71 0.45,1.54L16.65,13.8q0.45,0.18 0.89,0.35q0.44,0.18 0.86,0.4Zm-4.2-3.2L12.73,9.88q0.57-0.23 0.92-0.74T14,8q0-0.82-0.59-1.41T12,6q-0.63,0-1.14,0.35T10.13,7.27L8.65,5.8Q9.23,4.95 10.1,4.47T12,4q1.65,0 2.83,1.18T16,8q0,1.02-0.47,1.9T14.2,11.35ZM15.15,18H6q0,0 0.14,0T6.5,18q0.68,0 1.4,0t1.71,0t2.32,0q1.34,0 3.21,0ZM11.43,8.57Z"/></svg>`;
+
+    const SPINNER_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 4V2C6.48 2 2 6.48 2 12h2c0-4.41 3.59-8 8-8zm0 16c4.41 0 8-3.59 8-8h2c0 5.52-4.48 10-10 10v-2z"/></svg>`;
 
     const DEFAULT_SETTINGS = {
         enableFaceTags: true,
         faceTagsClickableFaces: true,
         faceTagsOpenInNewTab: false,
-        faceTagsColorMode: 'accent',
-        faceTagsCustomColor: '#00E5FF',
+        faceTagsColoringMode: 'single',
+        faceTagsSingleColor: 'accent',
+        faceTagsStatusNamedColor: 'accent',
+        faceTagsStatusUnnamedColor: '#FF5252',
+        faceTagsStatusCurrentColor: '#FFD600',
+        faceTagsPersonPalette: 'all',
+        faceTagsPhotoStartColor: '#FF5252',
         faceTagsFrameStyle: 'corners',
         faceTagsFrameWidth: 2,
         faceTagsLabelPosition: 'top-center',
         faceTagsLabelFontSize: 13,
         faceTagsLabelBgStyle: 'pill-dark',
         faceTagsUnlabeledText: 'no name',
+        faceTagsShowRemoveOnTag: false,
+        faceTagsShowRemoveOnTagHoverOnly: true,
+        faceTagsShowRemoveInInfo: false,
+        faceTagsShowRemoveInToolbar: false,
+        faceTagsRemoveConfirm: true,
         appTheme: 'dark',
         enableCustomIconColors: false,
         customIconColorDark: '#709900',
@@ -60,6 +63,45 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             g: parseInt(clean.slice(2, 4), 16),
             b: parseInt(clean.slice(4, 6), 16)
         };
+    }
+
+    function rgbToLab(rgb) {
+        if (!rgb) return { L: 0, a: 0, b: 0 };
+        let R = rgb.r / 255;
+        let G = rgb.g / 255;
+        let B = rgb.b / 255;
+        R = R > 0.04045 ? Math.pow((R + 0.055) / 1.055, 2.4) : R / 12.92;
+        G = G > 0.04045 ? Math.pow((G + 0.055) / 1.055, 2.4) : G / 12.92;
+        B = B > 0.04045 ? Math.pow((B + 0.055) / 1.055, 2.4) : B / 12.92;
+
+        const X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+        const Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
+        const Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+        const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+        const fx = f(X);
+        const fy = f(Y);
+        const fz = f(Z);
+        return { L: 116 * fy - 16, a: 500 * (fx - fy), b: 200 * (fy - fz) };
+    }
+
+    function getColorDeltaE(hexA, hexB) {
+        const rgbA = parseHexColor(hexA);
+        const rgbB = parseHexColor(hexB);
+        if (!rgbA || !rgbB) return 999;
+        const c1 = rgbToLab(rgbA);
+        const c2 = rgbToLab(rgbB);
+        return Math.hypot(c1.L - c2.L, c1.a - c2.a, c1.b - c2.b);
+    }
+
+    function hslToHex(h, s, l) {
+        const hue = ((h % 360) + 360) % 360;
+        const sat = Math.max(0, Math.min(100, s)) / 100;
+        const lig = Math.max(0, Math.min(100, l)) / 100;
+        const k = (n) => (n + hue / 30) % 12;
+        const a = sat * Math.min(lig, 1 - lig);
+        const f = (n) => lig - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        const toHex = (x) => Math.round(255 * x).toString(16).padStart(2, '0');
+        return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`.toUpperCase();
     }
 
     function getContrastTextColor(hexOrRgb) {
@@ -85,14 +127,86 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         return luminance > 0.42 ? '#000000' : '#FFFFFF';
     }
 
-    function hashString(str) {
-        let h = 0;
+    // Strong 32-bit FNV-1a + Murmur3 finalizer for uniform deterministic person colors
+    function hashString32(str) {
+        let h = 2166136261 >>> 0;
         const s = String(str || '');
         for (let i = 0; i < s.length; i++) {
-            h = ((h << 5) - h) + s.charCodeAt(i);
-            h |= 0;
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
         }
-        return Math.abs(h);
+        h ^= h >>> 16;
+        h = Math.imul(h, 0x85ebca6b);
+        h ^= h >>> 13;
+        h = Math.imul(h, 0xc2b2ae35);
+        h ^= h >>> 16;
+        return h >>> 0;
+    }
+
+    function generatePersonColor(clusterId, paletteStyle = 'all') {
+        const h1 = hashString32(clusterId || 'unknown');
+        const h2 = hashString32(`${clusterId || 'unknown'}:s`);
+        const h3 = hashString32(`${clusterId || 'unknown'}:l`);
+
+        const hue = (h1 % 3600) / 10;
+        if (paletteStyle === 'vivid') {
+            const s = 86 + (h2 % 12); // 86..97%
+            const l = 54 + (h3 % 14); // 54..67%
+            return hslToHex(hue, s, l);
+        }
+        if (paletteStyle === 'pastel') {
+            const s = 54 + (h2 % 20); // 54..73%
+            const l = 74 + (h3 % 12); // 74..85%
+            return hslToHex(hue, s, l);
+        }
+        // 'all' — full visible spectrum across saturation & lightness
+        const s = 48 + (h2 % 48); // 48..95%
+        const l = 50 + (h3 % 30); // 50..79%
+        return hslToHex(hue, s, l);
+    }
+
+    let cachedPhotoCandidates = null;
+    function getPhotoColorCandidates() {
+        if (cachedPhotoCandidates) return cachedPhotoCandidates;
+        const list = [];
+        for (let h = 0; h < 360; h += 5) {
+            list.push(hslToHex(h, 92, 58));
+            list.push(hslToHex(h, 88, 72));
+        }
+        list.push('#FFFFFF', '#FFD600', '#00E676', '#2979FF', '#FF1744', '#D500F9', '#00E5FF', '#FF9100');
+        cachedPhotoCandidates = list.map((hex) => ({ hex, lab: rgbToLab(parseHexColor(hex)) }));
+        return cachedPhotoCandidates;
+    }
+
+    // Greedy max-min CIE Lab perceptual distance sequence starting from startHex
+    function generateDistinctPhotoColors(startHex, count) {
+        const total = Math.max(0, Number(count) || 0);
+        if (total === 0) return [];
+        const safeStart = parseHexColor(startHex) ? startHex.toUpperCase() : '#FF5252';
+        const chosen = [{ hex: safeStart, lab: rgbToLab(parseHexColor(safeStart)) }];
+        if (total === 1) return [safeStart];
+
+        const candidates = getPhotoColorCandidates();
+        for (let k = 1; k < total; k++) {
+            let best = candidates[0];
+            let bestMinDist = -1;
+            for (let i = 0; i < candidates.length; i++) {
+                const c = candidates[i];
+                let minDist = Infinity;
+                for (let j = 0; j < chosen.length; j++) {
+                    const u = chosen[j].lab;
+                    const dist = Math.hypot(c.lab.L - u.L, c.lab.a - u.a, c.lab.b - u.b);
+                    if (dist < minDist) minDist = dist;
+                    if (minDist <= bestMinDist) break;
+                }
+                if (minDist > bestMinDist) {
+                    bestMinDist = minDist;
+                    best = c;
+                }
+            }
+            chosen.push(best);
+        }
+        return chosen.map((c) => c.hex);
     }
 
     function resolveActiveAccentHex(settings) {
@@ -108,30 +222,151 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         return isLight ? '#0B57D0' : '#A8C7FA';
     }
 
-    function resolveFaceColor(settings, faceKey, index) {
-        switch (settings.faceTagsColorMode) {
-            case 'white':
-                return '#FFFFFF';
-            case 'distinct': {
-                const idx = (typeof index === 'number' && index >= 0)
-                    ? index % DISTINCT_PALETTE.length
-                    : hashString(faceKey) % DISTINCT_PALETTE.length;
-                return DISTINCT_PALETTE[idx];
-            }
-            case 'custom': {
-                return parseHexColor(settings.faceTagsCustomColor)
-                    ? settings.faceTagsCustomColor
-                    : '#00E5FF';
-            }
-            case 'accent':
-            default:
-                return resolveActiveAccentHex(settings);
+    function resolveSettingColorHex(value, settings, fallbackHex = '#FFFFFF') {
+        if (!value || value === 'accent') {
+            return resolveActiveAccentHex(settings);
         }
+        return parseHexColor(value) ? value.toUpperCase() : fallbackHex;
+    }
+
+    function resolveFaceColor(settings, faceKey, index, context = {}) {
+        const mode = settings.faceTagsColoringMode || 'single';
+        switch (mode) {
+            case 'status': {
+                if (context.isCurrentPerson) {
+                    return resolveSettingColorHex(settings.faceTagsStatusCurrentColor, settings, '#FFD600');
+                }
+                if (context.isNamed === false) {
+                    return resolveSettingColorHex(settings.faceTagsStatusUnnamedColor, settings, '#FF5252');
+                }
+                return resolveSettingColorHex(settings.faceTagsStatusNamedColor, settings, resolveActiveAccentHex(settings));
+            }
+            case 'per-person': {
+                return generatePersonColor(faceKey, settings.faceTagsPersonPalette || 'all');
+            }
+            case 'per-photo': {
+                if (Array.isArray(context.photoColors) && typeof index === 'number' && context.photoColors[index]) {
+                    return context.photoColors[index];
+                }
+                const startHex = resolveSettingColorHex(settings.faceTagsPhotoStartColor, settings, '#FF5252');
+                const seq = generateDistinctPhotoColors(startHex, Math.max(1, (typeof index === 'number' ? index : 0) + 1));
+                return seq[typeof index === 'number' ? index : 0] || startHex;
+            }
+            case 'single':
+            default: {
+                return resolveSettingColorHex(settings.faceTagsSingleColor, settings, resolveActiveAccentHex(settings));
+            }
+        }
+    }
+
+    // ── Google Photos /search/<base64-protobuf> Encoder/Decoder ──
+    function encodeVarint(num) {
+        const bytes = [];
+        let n = BigInt(num);
+        while (n >= 0x80n) {
+            bytes.push(Number((n & 0x7fn) | 0x80n));
+            n >>= 7n;
+        }
+        bytes.push(Number(n));
+        return bytes;
+    }
+
+    function bytesToBase64Url(bytes) {
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+            bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    function base64UrlToString(input) {
+        try {
+            let b64 = decodeURIComponent(input).replace(/-/g, '+').replace(/_/g, '/');
+            while (b64.length % 4) b64 += '=';
+            return atob(b64);
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function buildPersonSearchUrl(clusterId) {
+        if (!clusterId || typeof clusterId !== 'string') return null;
+        // Exact protobuf layout used by Google Photos person links (Field 1="", Field 4.2.1.1.1.2=clusterId, Field 5=timestampMs)
+        const keyBytes = [];
+        for (let i = 0; i < clusterId.length; i++) {
+            keyBytes.push(clusterId.charCodeAt(i) & 0x7f);
+        }
+        const wrapField = (tagByte, payload) => [tagByte, ...encodeVarint(payload.length), ...payload];
+        const f4 = wrapField(0x12,
+            wrapField(0x0a,
+                wrapField(0x0a,
+                    wrapField(0x0a,
+                        wrapField(0x12, keyBytes)
+                    )
+                )
+            )
+        );
+        const tsBytes = [0x28, ...encodeVarint(Date.now())];
+        const msg = [0x0a, 0x00, ...wrapField(0x22, f4), ...tsBytes];
+        const encoded = bytesToBase64Url(msg);
+        const accountMatch = window.location.pathname.match(/^(\/u\/\d+)/);
+        const accountPrefix = accountMatch ? accountMatch[1] : '';
+        return `${window.location.origin}${accountPrefix}/search/${encoded}`;
+    }
+
+    function extractCurrentSearchClusterId() {
+        const match = window.location.pathname.match(/\/search\/([^/]+)/);
+        if (!match || !match[1]) return null;
+        const decoded = base64UrlToString(match[1]);
+        if (!decoded) return null;
+        const keyMatch = decoded.match(/AF1Qip[A-Za-z0-9_-]{30,50}/);
+        return keyMatch ? keyMatch[0] : null;
+    }
+
+    // Crosshair SVG: circle diameter = longer side (r=100 in 300x300 viewBox), ticks = R/3 inward & outward
+    function createCrosshairSvg() {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 300 300');
+        svg.setAttribute('class', 'gp-ft-crosshair-svg');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const circle = document.createElementNS(ns, 'circle');
+        circle.setAttribute('cx', '150');
+        circle.setAttribute('cy', '150');
+        circle.setAttribute('r', '100');
+        svg.appendChild(circle);
+
+        const ticks = [
+            [150, 16.67, 150, 83.33],   // top
+            [150, 216.67, 150, 283.33], // bottom
+            [16.67, 150, 83.33, 150],   // left
+            [216.67, 150, 283.33, 150]  // right
+        ];
+        ticks.forEach(([x1, y1, x2, y2]) => {
+            const line = document.createElementNS(ns, 'line');
+            line.setAttribute('x1', String(x1));
+            line.setAttribute('y1', String(y1));
+            line.setAttribute('x2', String(x2));
+            line.setAttribute('y2', String(y2));
+            svg.appendChild(line);
+        });
+
+        return svg;
     }
 
     // ── Shared DOM Builder (also usable by Options live preview) ─
     function createFaceBoxElement(face, settings, options = {}) {
-        const color = resolveFaceColor(settings, face.clusterId || face.detectionId || face.name || '', options.colorIndex);
+        const color = options.resolvedColor || resolveFaceColor(
+            settings,
+            face.clusterId || face.detectionId || face.name || '',
+            options.colorIndex,
+            {
+                isNamed: face.isNamed,
+                isCurrentPerson: Boolean(options.isCurrentPerson),
+                photoColors: options.photoColors
+            }
+        );
         const contrastText = getContrastTextColor(color);
         const frameStyle = settings.faceTagsFrameStyle || 'corners';
         const frameWidth = Math.max(1, Math.min(8, Number(settings.faceTagsFrameWidth) || 2));
@@ -154,6 +389,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             box.style.top = `${y1 * 100}%`;
             box.style.width = `${(x2 - x1) * 100}%`;
             box.style.height = `${(y2 - y1) * 100}%`;
+            box.dataset.bw = String(x2 - x1);
+            box.dataset.bh = String(y2 - y1);
         }
 
         // Frame
@@ -166,6 +403,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     corner.className = `gp-ft-corner ${cornerClass}`;
                     frame.appendChild(corner);
                 });
+            } else if (frameStyle === 'crosshair') {
+                frame.appendChild(createCrosshairSvg());
+                if (options.preview) {
+                    box.style.setProperty('--ft-crosshair-size', '150%');
+                    box.style.setProperty('--ft-crosshair-gap-y', '18px');
+                }
             }
             box.appendChild(frame);
         }
@@ -178,18 +421,71 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             labelText = String(settings.faceTagsUnlabeledText ?? '').trim();
         }
 
-        if (labelPos !== 'none' && labelText.length > 0) {
+        const hasLabelText = labelText.length > 0;
+        const showRemoveIcon = Boolean(settings.faceTagsShowRemoveOnTag && (face.clusterId || options.preview));
+
+        if (labelPos !== 'none' && (hasLabelText || showRemoveIcon)) {
             const label = document.createElement('div');
             label.className = `gp-ft-label pos-${labelPos} bg-${bgStyle}`;
-            label.textContent = labelText;
             if (options.isFlipped) {
                 label.classList.add('is-flipped');
             }
+            if (!hasLabelText && showRemoveIcon) {
+                label.classList.add('is-icon-only');
+            }
+
+            if (hasLabelText) {
+                const textSpan = document.createElement('span');
+                textSpan.className = 'gp-ft-label-text';
+                textSpan.textContent = labelText;
+                label.appendChild(textSpan);
+            }
+
+            if (showRemoveIcon) {
+                const isHoverOnly = settings.faceTagsShowRemoveOnTagHoverOnly === true;
+                if (isHoverOnly) {
+                    box.classList.add('is-remove-hover-only');
+                    label.classList.add('is-remove-hover-only');
+                }
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'gp-ft-label-remove-btn';
+                removeBtn.setAttribute('aria-label', labelText ? `Remove ${labelText} (wrong person)` : 'Remove wrong person');
+                removeBtn.setAttribute('title', 'Wrong person — remove from results');
+                removeBtn.innerHTML = PERSON_OFF_SVG;
+
+                if (options.preview) {
+                    removeBtn.classList.add('is-preview');
+                    removeBtn.tabIndex = -1;
+                    removeBtn.setAttribute('aria-hidden', 'true');
+                } else if (typeof options.onRemoveClick === 'function') {
+                    const handleRemove = (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.stopImmediatePropagation();
+                        options.onRemoveClick(removeBtn);
+                    };
+                    removeBtn.addEventListener('click', handleRemove);
+                    removeBtn.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                    });
+                    removeBtn.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            handleRemove(e);
+                        }
+                    });
+                }
+
+                label.appendChild(removeBtn);
+            }
+
             box.appendChild(label);
         }
 
-        // Clickability
-        if (settings.faceTagsClickableFaces && face.href && !options.preview) {
+        // Clickability (build search URL directly from clusterId even when Info panel is closed)
+        const targetHref = face.href || buildPersonSearchUrl(face.clusterId);
+        if (settings.faceTagsClickableFaces && targetHref && !options.preview) {
             box.classList.add('is-clickable');
             box.setAttribute('role', 'link');
             box.setAttribute('tabindex', '0');
@@ -200,9 +496,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 e.stopPropagation();
                 e.stopImmediatePropagation();
                 if (settings.faceTagsOpenInNewTab) {
-                    window.open(face.href, '_blank', 'noopener,noreferrer');
+                    window.open(targetHref, '_blank', 'noopener,noreferrer');
                 } else {
-                    window.location.href = face.href;
+                    window.location.href = targetHref;
                 }
             };
 
@@ -228,10 +524,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _intervalId: null,
         _lastUrl: '',
         _currentPhotoKey: null,
+        _currentDedupKey: null,
         _currentFaces: null,
         _sourceDimensions: null,
-        _faceCache: new Map(),         // photoId -> { faces, width, height }
+        _faceCache: new Map(),         // photoId -> { faces, width, height, dedupKey }
         _inFlight: new Map(),          // photoId -> Promise
+        _removingClusters: new Set(),  // clusterId currently executing h0xYQd
         _clusterHrefCache: new Map(),  // clusterId -> full URL string
         _viewportEl: null,
         _layerEl: null,
@@ -253,31 +551,50 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _settleStableFrames: 0,
         _initialized: false,
 
-        // Expose helper for potential reuse
+        // Expose helpers for Options live preview & controls
         createFaceBoxElement,
         resolveFaceColor,
+        resolveSettingColorHex,
         getContrastTextColor,
-        DISTINCT_PALETTE,
+        getColorDeltaE,
+        generatePersonColor,
+        generateDistinctPhotoColors,
+        buildPersonSearchUrl,
+        extractCurrentSearchClusterId,
+        DISTINCT_WARNING_THRESHOLD,
 
         init: async function () {
             if (this._initialized) return;
             this._initialized = true;
             logger.log('Init FaceTags');
 
-            // Load session toggle state
-            this._tagsVisible = this.loadSessionVisibility();
+            // Load browser-wide toggle state
+            this._tagsVisible = await this.loadVisibility();
 
             // Load initial settings
             await this.loadSettings();
 
-            // React live to settings changes from Options
+            // React live to settings changes from Options and toggle state across tabs
             if (chrome.storage && chrome.storage.onChanged) {
                 chrome.storage.onChanged.addListener((changes, area) => {
                     if (area === 'sync') {
                         this.loadSettings().then(() => {
                             this.syncToggleButton();
+                            this.syncInfoRemoveButtons();
+                            this.syncToolbarRemoveButton();
                             this.renderOverlay(true);
                         });
+                    } else if (area === 'local' && changes[BROWSER_VISIBLE_KEY]) {
+                        const nextVisible = changes[BROWSER_VISIBLE_KEY].newValue === true;
+                        if (nextVisible !== this._tagsVisible) {
+                            this._tagsVisible = nextVisible;
+                            this.syncToggleButton();
+                            if (this._tagsVisible) {
+                                this.renderOverlay(true);
+                            } else {
+                                this.hideOverlay();
+                            }
+                        }
                     }
                 });
             }
@@ -324,9 +641,13 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 if (this._mutationRafId === null) {
                     this._mutationRafId = requestAnimationFrame(() => {
                         this._mutationRafId = null;
-                        if (!this._currentPhotoKey) return;
+                        if (!this._currentPhotoKey) {
+                            this.syncToolbarRemoveButton();
+                            return;
+                        }
                         this.harvestPeopleDomHrefs();
                         this.syncToggleButton();
+                        this.syncInfoRemoveButtons();
                         if (hasViewerMutation && this._tagsVisible) {
                             this.scheduleSyncBurst(180);
                         }
@@ -362,12 +683,23 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             if (this._viewportEl && (el === this._viewportEl || this._viewportEl.contains(el))) {
                 return true;
             }
-            // Our injected toggle button
-            if (el.classList && el.classList.contains('gp-face-tags-toggle')) {
+            // Our injected toggle button, info remove button, toolbar button, modal, or toast
+            if (el.classList && (
+                el.classList.contains('gp-face-tags-toggle')
+                || el.classList.contains('gp-ft-info-remove-btn')
+                || el.classList.contains('gp-ft-toolbar-remove-container')
+                || el.classList.contains('gp-ft-toolbar-remove-btn')
+                || el.classList.contains('gp-ft-modal-overlay')
+                || el.classList.contains('gp-ft-toast')
+                || el.closest?.('.gp-ft-modal-overlay')
+            )) {
                 return true;
             }
-            // Class mutation caused by adding/removing gp-face-tags-header on People header
-            if (record.type === 'attributes' && record.attributeName === 'class' && el.classList && el.classList.contains('wiOkb')) {
+            // Class mutations caused by our own injected classes on People header / list items
+            if (record.type === 'attributes' && record.attributeName === 'class' && el.classList && (
+                el.classList.contains('wiOkb')
+                || el.classList.contains('nenVne')
+            )) {
                 return true;
             }
             // childList mutation adding/removing only our own nodes
@@ -378,6 +710,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     || (n.nodeType === 1 && (
                         n.getAttribute?.('data-gp-timtools') === 'face-tags'
                         || n.classList?.contains('gp-face-tags-toggle')
+                        || n.classList?.contains('gp-ft-info-remove-btn')
+                        || n.classList?.contains('gp-ft-toolbar-remove-container')
+                        || n.classList?.contains('gp-ft-toolbar-remove-btn')
+                        || n.classList?.contains('gp-ft-modal-overlay')
+                        || n.classList?.contains('gp-ft-toast')
                     ))
                 )) {
                     return true;
@@ -386,17 +723,46 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return false;
         },
 
-        loadSessionVisibility: function () {
-            try {
-                return sessionStorage.getItem(SESSION_VISIBLE_KEY) === '1';
-            } catch (_) {
-                return false;
-            }
+        loadVisibility: function () {
+            return new Promise((resolve) => {
+                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                    chrome.storage.local.get([BROWSER_VISIBLE_KEY], (items) => {
+                        if (chrome.runtime && chrome.runtime.lastError) {
+                            logger.warn('Failed to read face tags visibility from storage.local:', chrome.runtime.lastError.message);
+                            resolve(false);
+                            return;
+                        }
+                        if (items && typeof items[BROWSER_VISIBLE_KEY] === 'boolean') {
+                            resolve(items[BROWSER_VISIBLE_KEY]);
+                            return;
+                        }
+                        try {
+                            resolve(localStorage.getItem(BROWSER_VISIBLE_KEY) === '1');
+                        } catch (_) {
+                            resolve(false);
+                        }
+                    });
+                    return;
+                }
+                try {
+                    resolve(localStorage.getItem(BROWSER_VISIBLE_KEY) === '1');
+                } catch (_) {
+                    resolve(false);
+                }
+            });
         },
 
-        saveSessionVisibility: function (visible) {
+        saveVisibility: function (visible) {
+            const flag = Boolean(visible);
+            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                chrome.storage.local.set({ [BROWSER_VISIBLE_KEY]: flag }, () => {
+                    if (chrome.runtime && chrome.runtime.lastError) {
+                        logger.warn('Failed to save face tags visibility to storage.local:', chrome.runtime.lastError.message);
+                    }
+                });
+            }
             try {
-                sessionStorage.setItem(SESSION_VISIBLE_KEY, visible ? '1' : '0');
+                localStorage.setItem(BROWSER_VISIBLE_KEY, flag ? '1' : '0');
             } catch (_) {
                 // Ignore storage errors
             }
@@ -460,16 +826,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const photoKey = this.getCurrentPhotoKey();
             if (!photoKey) {
                 this._currentPhotoKey = null;
+                this._currentDedupKey = null;
                 this._currentFaces = null;
                 this._sourceDimensions = null;
                 this._renderedKey = '';
                 this.hideOverlay();
                 this.removeAllToggleButtons();
+                this.removeAllInfoRemoveButtons();
+                this.syncToolbarRemoveButton();
                 return;
             }
 
             if (photoKey !== this._currentPhotoKey) {
                 this._currentPhotoKey = photoKey;
+                this._currentDedupKey = null;
                 this._currentFaces = null;
                 this._sourceDimensions = null;
                 this._renderedKey = '';
@@ -477,7 +847,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this._cachedActiveImg = null;
                 this._lastVideoCheckAt = 0;
                 this.hideOverlay();
+                this.removeToolbarRemoveButton();
                 this.syncToggleButton();
+                this.syncInfoRemoveButtons();
 
                 // Gate reveal until Google Photos slide transition finishes
                 this.beginRouteSettle();
@@ -486,9 +858,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const cached = this._faceCache.get(photoKey);
                 if (cached) {
                     this._currentFaces = cached.faces;
+                    this._currentDedupKey = cached.dedupKey || null;
                     this._sourceDimensions = { width: cached.width, height: cached.height };
                     this.harvestPeopleDomHrefs();
                     this.syncToggleButton();
+                    this.syncInfoRemoveButtons();
                     if (this._tagsVisible && !this._isSettling) {
                         this.renderOverlay(true);
                     }
@@ -557,6 +931,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             if (!photoKey) {
                 this.hideOverlay();
                 this.removeAllToggleButtons();
+                this.removeAllInfoRemoveButtons();
+                this.syncToolbarRemoveButton();
                 return;
             }
             if (photoKey !== this._currentPhotoKey) {
@@ -565,6 +941,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
             this.harvestPeopleDomHrefs();
             this.syncToggleButton();
+            this.syncInfoRemoveButtons();
             if (!this._isSettling && this._tagsVisible && this._currentFaces && this._currentFaces.length > 0) {
                 this.getActivePhotoImg(true);
                 this.positionOverlay();
@@ -713,6 +1090,285 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             document.querySelectorAll('.gp-face-tags-header').forEach((hdr) => hdr.classList.remove('gp-face-tags-header'));
         },
 
+        removeAllInfoRemoveButtons: function () {
+            document.querySelectorAll('.gp-ft-info-remove-btn').forEach((btn) => btn.remove());
+            document.querySelectorAll('li.nenVne.gp-ft-person-item').forEach((li) => li.classList.remove('gp-ft-person-item'));
+        },
+
+        // ── Selection Toolbar "Wrong person" Button (person search grid only) ──
+        isPersonGridPage: function () {
+            if (this.getCurrentPhotoKey()) return false;
+            return Boolean(extractCurrentSearchClusterId());
+        },
+
+        getSelectedGridPhotos: function () {
+            const nodes = document.querySelectorAll('.rtIMgb.nV0gYe.WjVZdb.R1sU4e');
+            const keys = [];
+            const elements = [];
+            const seen = new Set();
+
+            for (const el of nodes) {
+                const link = el.querySelector('a[href*="/photo/"]');
+                const href = link?.getAttribute('href') || '';
+                const m = href.match(/\/photo\/([A-Za-z0-9_-]+)/);
+                if (!m || !m[1] || seen.has(m[1])) continue;
+                seen.add(m[1]);
+                keys.push(m[1]);
+                elements.push(el);
+            }
+            return { keys, elements };
+        },
+
+        findSelectionToolbarContainer: function () {
+            let target = document.querySelector('div[jscontroller="MHDZYd"]');
+            if (!target) {
+                target = document.querySelector('.c9yG5b.txMZRd');
+            }
+            if (!target) {
+                const buttons = document.querySelectorAll('div[role="button"]');
+                for (const btn of buttons) {
+                    const label = btn.getAttribute('aria-label');
+                    const text = (btn.innerText || '').trim();
+                    if (text === 'Share' || label === 'Share' || label === 'Поділитися') {
+                        target = btn.parentElement;
+                        break;
+                    }
+                }
+            }
+            return target;
+        },
+
+        removeToolbarRemoveButton: function () {
+            document.querySelectorAll('.gp-ft-toolbar-remove-container').forEach((el) => el.remove());
+        },
+
+        syncToolbarRemoveButton: function () {
+            const shouldCheck = Boolean(
+                this._settings.enableFaceTags !== false
+                && this._settings.faceTagsShowRemoveInToolbar === true
+                && this.isPersonGridPage()
+            );
+            if (!shouldCheck) {
+                this.removeToolbarRemoveButton();
+                return;
+            }
+
+            const { keys } = this.getSelectedGridPhotos();
+            if (keys.length === 0) {
+                this.removeToolbarRemoveButton();
+                return;
+            }
+
+            const targetContainer = this.findSelectionToolbarContainer();
+            if (!targetContainer) {
+                this.removeToolbarRemoveButton();
+                return;
+            }
+
+            let container = targetContainer.querySelector('.gp-ft-toolbar-remove-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'DNAsC G6iPcb gp-ft-toolbar-remove-container';
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pYTkkf-Bz112c-LgbsSe pYTkkf-Bz112c-LgbsSe-OWXEXe-SfQLQb-suEOdc gp-ft-toolbar-remove-btn';
+                btn.innerHTML = PERSON_OFF_SVG;
+
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                    this.handleToolbarRemoveSelected(btn);
+                });
+                btn.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                });
+
+                container.appendChild(btn);
+                targetContainer.prepend(container);
+            }
+
+            const btn = container.querySelector('.gp-ft-toolbar-remove-btn');
+            if (btn) {
+                const label = `Remove ${keys.length} selected photo${keys.length === 1 ? '' : 's'} (wrong person)`;
+                if (btn.getAttribute('title') !== label) btn.setAttribute('title', label);
+                if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
+            }
+        },
+
+        getCurrentPersonDisplayName: function () {
+            const heading = document.querySelector('h1, input[aria-label="Name"], [jsname="YASyvd"]');
+            const txt = heading ? (heading.value || heading.textContent || '').trim() : '';
+            if (txt && txt.length <= 60 && !/^(select|selected|search|photos)/i.test(txt)) {
+                return txt;
+            }
+            return '';
+        },
+
+        handleToolbarRemoveSelected: async function (btn) {
+            const clusterId = extractCurrentSearchClusterId();
+            if (!clusterId) return;
+
+            const { keys, elements } = this.getSelectedGridPhotos();
+            if (keys.length === 0) return;
+
+            const personName = this.getCurrentPersonDisplayName();
+            const needConfirm = this._settings.faceTagsRemoveConfirm !== false;
+            if (needConfirm) {
+                const confirmed = await this.showConfirmModal(personName, keys.length);
+                if (!confirmed) return;
+            }
+
+            if (btn) {
+                btn.classList.add('is-loading');
+                btn.innerHTML = SPINNER_SVG;
+            }
+
+            try {
+                const dedupKeys = [];
+                const validPhotoKeys = [];
+                for (const pk of keys) {
+                    const dk = await this.resolveDedupKey(pk);
+                    if (dk) {
+                        dedupKeys.push(dk);
+                        validPhotoKeys.push(pk);
+                    } else {
+                        logger.warn(`Could not resolve dedupKey for [${pk}], skipping.`);
+                    }
+                }
+
+                if (validPhotoKeys.length === 0) {
+                    throw new Error('Could not resolve dedupKey for any selected photo');
+                }
+
+                // Batch h0xYQd requests in chunks of 25
+                const BATCH_SIZE = 25;
+                for (let i = 0; i < validPhotoKeys.length; i += BATCH_SIZE) {
+                    const batchDedup = dedupKeys.slice(i, i + BATCH_SIZE);
+                    const batchPhoto = validPhotoKeys.slice(i, i + BATCH_SIZE);
+                    const requestData = [
+                        null,
+                        batchDedup,
+                        batchPhoto,
+                        [1, [[1]]],
+                        [null, [[[[[null, clusterId]]]]]]
+                    ];
+                    await window.TimTools.API.makeRequest('h0xYQd', requestData);
+                }
+
+                // Fade out and remove processed tiles from grid
+                const removedSet = new Set(validPhotoKeys);
+                elements.forEach((el) => {
+                    const href = el.querySelector('a[href*="/photo/"]')?.getAttribute('href') || '';
+                    const m = href.match(/\/photo\/([A-Za-z0-9_-]+)/);
+                    if (m && removedSet.has(m[1])) {
+                        el.style.transition = 'opacity 0.22s ease, transform 0.22s ease';
+                        el.style.opacity = '0';
+                        el.style.transform = 'scale(0.85)';
+                        setTimeout(() => el.remove(), 240);
+                    }
+                });
+
+                const count = validPhotoKeys.length;
+                const targetText = personName ? ` from "${personName}"` : '';
+                this.showToast(`Removed ${count} photo${count === 1 ? '' : 's'}${targetText} (wrong person)`);
+                setTimeout(() => this.syncToolbarRemoveButton(), 280);
+            } catch (err) {
+                logger.error('Failed to batch remove selected photos as wrong person:', err);
+                this.showToast(`Failed to remove selected photos: ${err.message || err}`, true);
+            } finally {
+                if (btn && document.body.contains(btn)) {
+                    btn.classList.remove('is-loading');
+                    btn.innerHTML = PERSON_OFF_SVG;
+                }
+            }
+        },
+
+        // Inject/sync bottom-right "wrong person" buttons on each face card in Info -> People
+        // Note: intentionally shown on videos too (Google Photos supports removing person from videos via h0xYQd).
+        syncInfoRemoveButtons: function () {
+            const shouldShow = Boolean(
+                this._settings.enableFaceTags !== false
+                && this._settings.faceTagsShowRemoveInInfo === true
+                && this._currentPhotoKey
+            );
+
+            if (!shouldShow) {
+                this.removeAllInfoRemoveButtons();
+                return;
+            }
+
+            const section = this.getActivePeopleSection();
+            if (!section) return;
+
+            const items = section.querySelectorAll('ul.cdLvR > li.nenVne');
+            for (const li of items) {
+                const link = li.querySelector('a.eNIBQd[data-id]');
+                const clusterId = link?.getAttribute('data-id');
+                if (!clusterId) continue;
+
+                if (!li.classList.contains('gp-ft-person-item')) {
+                    li.classList.add('gp-ft-person-item');
+                }
+
+                // Resolve person display name from DOM label, data-name, or parsed face data
+                const labelEl = li.querySelector('.Y8X4Pc');
+                const personName = (labelEl && labelEl.textContent.trim())
+                    || (link.getAttribute('data-name') || '').trim()
+                    || (this._currentFaces?.find(f => f.clusterId === clusterId)?.name || '');
+
+                // Anchor inside the 88x88 thumbnail (li.nenVne is 123px tall to reserve label space)
+                const thumb = li.querySelector('.ixNDbb');
+                const thumbHeight = (thumb && thumb.offsetHeight > 40) ? thumb.offsetHeight : 88;
+                const targetTop = `${Math.max(4, thumbHeight - 26 - 3)}px`;
+
+                let btn = li.querySelector('.gp-ft-info-remove-btn');
+                if (!btn) {
+                    btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'gp-ft-info-remove-btn';
+                    btn.setAttribute('data-cluster-id', clusterId);
+                    btn.innerHTML = PERSON_OFF_SVG;
+
+                    btn.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.stopImmediatePropagation();
+                        const cid = btn.getAttribute('data-cluster-id');
+                        const currentLabel = li.querySelector('.Y8X4Pc')?.textContent?.trim()
+                            || link.getAttribute('data-name')?.trim()
+                            || (this._currentFaces?.find(f => f.clusterId === cid)?.name || '');
+                        this.handleRemoveFace(cid, currentLabel, btn, li);
+                    });
+                    btn.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                    });
+
+                    li.appendChild(btn);
+                }
+
+                if (btn.getAttribute('data-cluster-id') !== clusterId) {
+                    btn.setAttribute('data-cluster-id', clusterId);
+                }
+                const titleText = personName
+                    ? `Remove ${personName} (wrong person)`
+                    : 'Remove face result (wrong person)';
+                if (btn.getAttribute('title') !== titleText) btn.setAttribute('title', titleText);
+                if (btn.getAttribute('aria-label') !== titleText) btn.setAttribute('aria-label', titleText);
+                if (btn.style.top !== targetTop) btn.style.top = targetTop;
+
+                const isLoading = this._removingClusters.has(clusterId);
+                if (isLoading && !btn.classList.contains('is-loading')) {
+                    btn.classList.add('is-loading');
+                    btn.innerHTML = SPINNER_SVG;
+                } else if (!isLoading && btn.classList.contains('is-loading')) {
+                    btn.classList.remove('is-loading');
+                    btn.innerHTML = PERSON_OFF_SVG;
+                }
+            }
+        },
+
         syncToggleButton: function () {
             const section = this.getActivePeopleSection();
             if (!section) return;
@@ -768,7 +1424,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
         toggleVisibility: function () {
             this._tagsVisible = !this._tagsVisible;
-            this.saveSessionVisibility(this._tagsVisible);
+            this.saveVisibility(this._tagsVisible);
             logger.log(`Face tags toggled: ${this._tagsVisible ? 'ON' : 'OFF'}`);
             this.syncToggleButton();
             if (this._tagsVisible) {
@@ -806,9 +1462,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     if (this._currentPhotoKey !== photoKey) return;
 
                     this._currentFaces = parsed.faces;
+                    this._currentDedupKey = parsed.dedupKey || null;
                     this._sourceDimensions = { width: parsed.width, height: parsed.height };
                     this.harvestPeopleDomHrefs();
                     this.syncToggleButton();
+                    this.syncInfoRemoveButtons();
 
                     if (this._tagsVisible && !this._isSettling && parsed.faces.length > 0) {
                         this.renderOverlay(true);
@@ -830,6 +1488,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
         // fDcn4b face schema (3-level join; face data is NOT at d[0][2][25]):
         //   root[6], root[7]  = EXIF-oriented width, height (px)
+        //   root[11]          = photo dedupKey (required by h0xYQd wrong-person removal RPC)
         //   root[18]          = recognized clusters (p[0][0]=39-char clusterId, p[0][1][1]=numericId,
         //                       p[1][0]=avatar base URL without suffix, p[1][3]=photoCount,
         //                       p[1][5]=name or null, p[7]=[2,1] named / [2] unnamed)
@@ -845,11 +1504,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         parseFaceData: function (payload) {
             const root = payload && Array.isArray(payload[0]) ? payload[0] : null;
             if (!root) {
-                return { faces: [], width: 0, height: 0 };
+                return { faces: [], width: 0, height: 0, dedupKey: null };
             }
 
             const width = typeof root[6] === 'number' ? root[6] : 0;
             const height = typeof root[7] === 'number' ? root[7] : 0;
+            const dedupKey = typeof root[11] === 'string' && root[11] ? root[11] : null;
 
             const clustersArr = Array.isArray(root[18]) ? root[18] : [];
             const linksArr = Array.isArray(root[20]) ? root[20] : [];
@@ -919,7 +1579,261 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 });
             }
 
-            return { faces, width, height };
+            return { faces, width, height, dedupKey };
+        },
+
+        // ── Remove Face Result ("Wrong person" -> h0xYQd) ────────────
+        handleRemoveFace: async function (clusterId, personName, triggerBtn, infoLi) {
+            const photoKey = this._currentPhotoKey;
+            if (!photoKey || !clusterId) return;
+            if (this._removingClusters.has(clusterId)) return;
+
+            const needConfirm = this._settings.faceTagsRemoveConfirm !== false;
+            if (needConfirm) {
+                const confirmed = await this.showConfirmModal(personName);
+                if (!confirmed) return;
+            }
+
+            this._removingClusters.add(clusterId);
+
+            // Show loading spinner on trigger button (tag or info) and any matching info button
+            const infoBtn = (infoLi && infoLi.querySelector('.gp-ft-info-remove-btn'))
+                || document.querySelector(`.gp-ft-info-remove-btn[data-cluster-id="${CSS.escape(clusterId)}"]`);
+            const setSpinner = (btn, loading) => {
+                if (!btn) return;
+                btn.classList.toggle('is-loading', loading);
+                btn.innerHTML = loading ? SPINNER_SVG : PERSON_OFF_SVG;
+            };
+            setSpinner(triggerBtn, true);
+            if (infoBtn && infoBtn !== triggerBtn) setSpinner(infoBtn, true);
+
+            try {
+                await this.removeFaceWrongPerson(photoKey, clusterId);
+
+                // Drop removed cluster from current faces & cache
+                const cached = this._faceCache.get(photoKey);
+                if (cached && Array.isArray(cached.faces)) {
+                    cached.faces = cached.faces.filter(f => f.clusterId !== clusterId);
+                }
+                if (this._currentPhotoKey === photoKey && Array.isArray(this._currentFaces)) {
+                    this._currentFaces = this._currentFaces.filter(f => f.clusterId !== clusterId);
+                    this.syncToggleButton();
+                    if (this._tagsVisible && this._currentFaces.length > 0) {
+                        this.renderOverlay(true);
+                    } else {
+                        this.hideOverlay();
+                    }
+                }
+
+                // Animate removal of matching Info -> People item if visible
+                const targetLi = infoLi || (infoBtn && infoBtn.closest('li.nenVne'));
+                if (targetLi && document.body.contains(targetLi)) {
+                    targetLi.classList.add('gp-ft-removing');
+                    requestAnimationFrame(() => {
+                        targetLi.classList.add('is-hidden');
+                    });
+                    setTimeout(() => {
+                        targetLi.remove();
+                    }, 260);
+                }
+
+                const displayLabel = personName ? `"${personName}"` : 'this person';
+                this.showToast(`Removed ${displayLabel} (wrong person)`);
+            } catch (err) {
+                logger.error(`Failed to remove face [${clusterId}] from [${photoKey}]:`, err);
+                setSpinner(triggerBtn, false);
+                if (infoBtn && infoBtn !== triggerBtn) setSpinner(infoBtn, false);
+                this.showToast(`Failed to remove face: ${err.message || err}`, true);
+            } finally {
+                this._removingClusters.delete(clusterId);
+            }
+        },
+
+        resolveDedupKey: async function (photoKey) {
+            if (this._currentPhotoKey === photoKey && this._currentDedupKey) {
+                return this._currentDedupKey;
+            }
+            const cached = this._faceCache.get(photoKey);
+            if (cached && cached.dedupKey) {
+                return cached.dedupKey;
+            }
+
+            // Ensure fDcn4b has been fetched (root[11] holds dedupKey)
+            await this.loadFacesForPhoto(photoKey);
+            const afterLoad = this._faceCache.get(photoKey);
+            if (afterLoad && afterLoad.dedupKey) {
+                return afterLoad.dedupKey;
+            }
+
+            // Fallback: VrseUb item info returns dedupKey at info[0][3]
+            if (window.TimTools && window.TimTools.API && typeof window.TimTools.API.makeRequest === 'function') {
+                const info = await window.TimTools.API.makeRequest('VrseUb', [photoKey, null, null, null, null]);
+                const fallbackKey = info?.[0]?.[3];
+                if (typeof fallbackKey === 'string' && fallbackKey) {
+                    return fallbackKey;
+                }
+            }
+            return null;
+        },
+
+        // Executes Google Photos "Remove results" -> "Wrong person" RPC (h0xYQd).
+        // Payload schema captured via live network trace:
+        //   [null, [dedupKey], [photoKey], [1, [[1]]], [null, [[[[[null, clusterId]]]]]]]
+        //   - Reason "Wrong person" ([1, [[1]]]) is sent inline; no follow-up RPC or undo exists.
+        //   - Uses cluster mediaKey directly (not numeric ID, paired secondary key, or detectionId).
+        removeFaceWrongPerson: async function (photoKey, clusterId) {
+            if (!window.TimTools || !window.TimTools.API || typeof window.TimTools.API.makeRequest !== 'function') {
+                throw new Error('window.TimTools.API.makeRequest is not available');
+            }
+
+            const dedupKey = await this.resolveDedupKey(photoKey);
+            if (!dedupKey) {
+                throw new Error('Could not resolve photo dedupKey');
+            }
+
+            const requestData = [
+                null,
+                [dedupKey],
+                [photoKey],
+                [1, [[1]]],
+                [null, [[[[[null, clusterId]]]]]]
+            ];
+
+            logger.log(`Sending h0xYQd (wrong person) for photo [${photoKey}] dedup [${dedupKey}] cluster [${clusterId}]...`);
+            const result = await window.TimTools.API.makeRequest('h0xYQd', requestData);
+            logger.log('RPC h0xYQd completed. Result:', result);
+            return result;
+        },
+
+        // Material 3 confirmation modal with full keydown trap (Tab cycle, Escape cancel, Enter confirm)
+        showConfirmModal: function (personName, count = 1) {
+            return new Promise((resolve) => {
+                const existing = document.querySelector('.gp-ft-modal-overlay');
+                if (existing) existing.remove();
+
+                const previouslyFocused = document.activeElement;
+                const displayName = personName ? `"${this.escapeHtml(personName)}"` : 'this unrecognized person';
+                const isBatch = count > 1;
+                const bodyTarget = isBatch
+                    ? `Remove <b>${count} selected photos</b> from <span class="gp-ft-modal-target-person">${displayName}</span> as <b>Wrong person</b>?`
+                    : `Remove this photo from <span class="gp-ft-modal-target-person">${displayName}</span> as <b>Wrong person</b>?`;
+
+                const overlay = document.createElement('div');
+                overlay.className = 'gp-ft-modal-overlay';
+                overlay.innerHTML = `
+                    <div class="gp-ft-modal-box" role="dialog" aria-modal="true" aria-labelledby="gp-ft-modal-title">
+                        <div class="gp-ft-modal-header">
+                            <div class="gp-ft-modal-icon-wrapper">
+                                ${PERSON_OFF_SVG}
+                            </div>
+                            <h2 class="gp-ft-modal-title" id="gp-ft-modal-title">Wrong person?</h2>
+                        </div>
+                        <div class="gp-ft-modal-body">
+                            ${bodyTarget}
+                            <span class="gp-ft-modal-subtext">Google Photos has no undo for this action. On European accounts, a removed face cannot be manually re-added to the cluster.</span>
+                        </div>
+                        <div class="gp-ft-modal-footer">
+                            <button type="button" class="gp-ft-modal-btn gp-ft-modal-cancel-btn">Cancel</button>
+                            <button type="button" class="gp-ft-modal-btn gp-ft-modal-confirm-btn">Remove</button>
+                        </div>
+                    </div>
+                `;
+
+                const cancelBtn = overlay.querySelector('.gp-ft-modal-cancel-btn');
+                const confirmBtn = overlay.querySelector('.gp-ft-modal-confirm-btn');
+                const focusable = [cancelBtn, confirmBtn];
+
+                let resolved = false;
+                const cleanup = (result) => {
+                    if (resolved) return;
+                    resolved = true;
+                    window.removeEventListener('keydown', handleKeyDown, true);
+                    overlay.remove();
+                    if (previouslyFocused && typeof previouslyFocused.focus === 'function' && document.body.contains(previouslyFocused)) {
+                        try { previouslyFocused.focus(); } catch (_) {}
+                    }
+                    resolve(result);
+                };
+
+                const handleKeyDown = (e) => {
+                    if (e.key === 'Tab') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const idx = focusable.indexOf(document.activeElement);
+                        const nextIdx = e.shiftKey
+                            ? (idx <= 0 ? focusable.length - 1 : idx - 1)
+                            : (idx === -1 || idx >= focusable.length - 1 ? 0 : idx + 1);
+                        focusable[nextIdx].focus();
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cleanup(false);
+                    } else if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        cleanup(document.activeElement === confirmBtn);
+                    } else if (e.key === ' ') {
+                        if (document.activeElement === cancelBtn) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            cleanup(false);
+                        } else if (document.activeElement === confirmBtn) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            cleanup(true);
+                        }
+                    } else {
+                        // Trap keyboard shortcuts from bubbling to Google Photos viewer
+                        e.stopPropagation();
+                    }
+                };
+
+                window.addEventListener('keydown', handleKeyDown, true);
+
+                cancelBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cleanup(false);
+                });
+
+                confirmBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    cleanup(true);
+                });
+
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) {
+                        cleanup(false);
+                    }
+                });
+
+                document.body.appendChild(overlay);
+                // Default focus on Remove so Enter confirms immediately
+                confirmBtn.focus();
+            });
+        },
+
+        showToast: function (message, isError = false) {
+            const existing = document.querySelector('.gp-ft-toast');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.className = isError ? 'gp-ft-toast is-error' : 'gp-ft-toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('is-leaving');
+                setTimeout(() => toast.remove(), 250);
+            }, isError ? 4200 : 3000);
+        },
+
+        escapeHtml: function (str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         },
 
         // ── Overlay Rendering & Zoom/Pan Sync (Option A) ─────────────
@@ -1025,21 +1939,30 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 return;
             }
 
+            const currentClusterId = extractCurrentSearchClusterId();
             const renderSignature = JSON.stringify({
                 photo: this._currentPhotoKey,
                 count: this._currentFaces.length,
                 hrefs: this._currentFaces.map(f => f.href || ''),
+                currentClusterId: currentClusterId || '',
                 s: {
                     clickable: this._settings.faceTagsClickableFaces,
                     newTab: this._settings.faceTagsOpenInNewTab,
-                    colorMode: this._settings.faceTagsColorMode,
-                    customColor: this._settings.faceTagsCustomColor,
+                    coloringMode: this._settings.faceTagsColoringMode,
+                    singleColor: this._settings.faceTagsSingleColor,
+                    namedColor: this._settings.faceTagsStatusNamedColor,
+                    unnamedColor: this._settings.faceTagsStatusUnnamedColor,
+                    currentColor: this._settings.faceTagsStatusCurrentColor,
+                    personPalette: this._settings.faceTagsPersonPalette,
+                    photoStartColor: this._settings.faceTagsPhotoStartColor,
                     frameStyle: this._settings.faceTagsFrameStyle,
                     frameWidth: this._settings.faceTagsFrameWidth,
                     labelPos: this._settings.faceTagsLabelPosition,
                     fontSize: this._settings.faceTagsLabelFontSize,
                     bgStyle: this._settings.faceTagsLabelBgStyle,
                     unlabeled: this._settings.faceTagsUnlabeledText,
+                    showRemoveOnTag: this._settings.faceTagsShowRemoveOnTag,
+                    showRemoveOnTagHoverOnly: this._settings.faceTagsShowRemoveOnTagHoverOnly,
                     theme: this._settings.appTheme,
                     overrideColors: this._settings.enableCustomIconColors,
                     darkAccent: this._settings.customIconColorDark,
@@ -1056,7 +1979,24 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const estLabelHeight = (Number(this._settings.faceTagsLabelFontSize) || 13) + 14;
                 const pos = this._settings.faceTagsLabelPosition || 'top-center';
 
-                this._currentFaces.forEach((face, idx) => {
+                // Deterministic left-to-right ordering for per-photo unique coloring
+                const sortedFaces = [...this._currentFaces].sort((a, b) => {
+                    const ax = Array.isArray(a.bbox) ? a.bbox[0] : 0;
+                    const bx = Array.isArray(b.bbox) ? b.bbox[0] : 0;
+                    if (Math.abs(ax - bx) > 0.005) return ax - bx;
+                    const ay = Array.isArray(a.bbox) ? a.bbox[1] : 0;
+                    const by = Array.isArray(b.bbox) ? b.bbox[1] : 0;
+                    return ay - by;
+                });
+
+                const photoColors = (this._settings.faceTagsColoringMode === 'per-photo')
+                    ? generateDistinctPhotoColors(
+                        resolveSettingColorHex(this._settings.faceTagsPhotoStartColor, this._settings, '#FF5252'),
+                        sortedFaces.length
+                    )
+                    : null;
+
+                sortedFaces.forEach((face, idx) => {
                     const boxTopScreen = imgRect.top + face.bbox[1] * imgRect.height;
                     const boxBottomScreen = imgRect.top + face.bbox[3] * imgRect.height;
 
@@ -1067,9 +2007,23 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         isFlipped = true;
                     }
 
+                    const isCurrentPerson = Boolean(currentClusterId && face.clusterId === currentClusterId);
+                    const resolvedColor = resolveFaceColor(
+                        this._settings,
+                        face.clusterId || face.detectionId || face.name || '',
+                        idx,
+                        { isNamed: face.isNamed, isCurrentPerson, photoColors }
+                    );
+
                     const boxEl = createFaceBoxElement(face, this._settings, {
                         colorIndex: idx,
-                        isFlipped
+                        isFlipped,
+                        isCurrentPerson,
+                        photoColors,
+                        resolvedColor,
+                        onRemoveClick: (removeBtn) => {
+                            this.handleRemoveFace(face.clusterId, face.name || '', removeBtn, null);
+                        }
                     });
                     this._layerEl.appendChild(boxEl);
                 });
@@ -1212,6 +2166,25 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             this._layerEl.style.top = `${imgT}px`;
             this._layerEl.style.width = `${imgW}px`;
             this._layerEl.style.height = `${imgH}px`;
+
+            // Keep crosshair circle pixel-round (diameter = longer bbox side) and label clear of outer ticks
+            if (this._settings.faceTagsFrameStyle === 'crosshair') {
+                const boxes = this._layerEl.children;
+                for (let i = 0; i < boxes.length; i++) {
+                    const boxEl = boxes[i];
+                    const bw = parseFloat(boxEl.dataset.bw || '0') * imgW;
+                    const bh = parseFloat(boxEl.dataset.bh || '0') * imgH;
+                    if (bw > 0 && bh > 0) {
+                        const diameter = Math.max(bw, bh);
+                        const svgSize = diameter * 1.5;
+                        const outerHalfY = diameter * (2 / 3);
+                        const gapExtraY = Math.max(0, outerHalfY - bh * 0.5);
+                        boxEl.style.setProperty('--ft-crosshair-size', `${Math.round(svgSize * 10) / 10}px`);
+                        boxEl.style.setProperty('--ft-crosshair-gap-y', `${Math.round(gapExtraY * 10) / 10}px`);
+                    }
+                }
+            }
+
             if (!this._layerEl.classList.contains('is-ready')) {
                 this._layerEl.classList.add('is-ready');
             }

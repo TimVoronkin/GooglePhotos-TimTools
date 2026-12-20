@@ -300,6 +300,12 @@ window.TimTools = window.TimTools || {};
                 background-color: var(--gp-active-accent-20) !important;
             }
 
+            /* Face Tags Info panel & toolbar remove buttons (accent at rest, red on hover) */
+            .gp-ft-info-remove-btn:not(:hover),
+            .gp-ft-toolbar-remove-btn:not(:hover) {
+                color: var(--gp-active-accent) !important;
+            }
+
             /* Fallback toolbar colors before html theme class attaches */
             :root:not(.gp-theme-light):not(.gp-timtools-theme-light) .custom-date-btn svg { fill: ${dsDarkColor}; }
             :root:not(.gp-theme-light):not(.gp-timtools-theme-light) .gp-kml-export-btn svg { fill: ${kmlDarkColor}; }

@@ -92,6 +92,10 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     cursor: pointer;
 }
 
+.gp-face-box.is-remove-hover-only {
+    pointer-events: auto;
+}
+
 /* ── Frame Styles ── */
 .gp-ft-frame {
     position: absolute;
@@ -126,6 +130,37 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 .gp-ft-frame.style-ellipse {
     border: var(--ft-stroke-width) solid var(--ft-color);
     border-radius: 50%;
+}
+
+/* crosshair (true circle with diameter = longer side, ticks = R/3 inward & outward) */
+.gp-ft-frame.style-crosshair {
+    border: none;
+    overflow: visible;
+}
+
+.gp-ft-crosshair-svg {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--ft-crosshair-size, 150%);
+    height: var(--ft-crosshair-size, 150%);
+    transform: translate(-50%, -50%);
+    overflow: visible;
+    pointer-events: none;
+    display: block;
+}
+
+.gp-ft-crosshair-svg circle,
+.gp-ft-crosshair-svg line {
+    fill: none;
+    stroke: var(--ft-color);
+    stroke-width: var(--ft-stroke-width, 2px);
+    stroke-linecap: butt;
+    vector-effect: non-scaling-stroke;
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-crosshair-svg {
+    filter: brightness(1.12);
 }
 
 /* corners (4 crisp uniform-thickness corner brackets) */
@@ -179,18 +214,211 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 /* ── Name Tag Label ── */
 .gp-ft-label {
     position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-family: "Google Sans", "Google Sans Text", Roboto, Arial, sans-serif;
     font-size: var(--ft-font-size);
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: 0.1px;
     white-space: nowrap;
-    max-width: max(120px, 180%);
+    max-width: max(140px, 210%);
     overflow: hidden;
-    text-overflow: ellipsis;
     user-select: none;
     pointer-events: none;
     box-sizing: border-box;
+}
+
+.gp-ft-label-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gp-ft-label-remove-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: calc(var(--ft-font-size) * 1.15);
+    height: calc(var(--ft-font-size) * 1.15);
+    padding: 0;
+    margin: 0 -2px 0 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    opacity: 0.85;
+    transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.gp-ft-label-remove-btn svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    fill: currentColor;
+    pointer-events: none;
+}
+
+.gp-ft-label-remove-btn:hover {
+    opacity: 1;
+    transform: scale(1.14);
+    background-color: rgba(128, 128, 128, 0.28);
+}
+
+.gp-ft-label-remove-btn:active {
+    transform: scale(0.94);
+}
+
+.gp-ft-label-remove-btn.is-preview {
+    pointer-events: none;
+}
+
+.gp-ft-label-remove-btn.is-loading {
+    cursor: wait;
+    pointer-events: none;
+    opacity: 1;
+}
+
+.gp-ft-label-remove-btn.is-loading svg {
+    animation: gpFtSpin 0.75s linear infinite;
+}
+
+/* Optional hover-only mode for remove icon on face tag */
+.gp-ft-label.is-remove-hover-only {
+    gap: 0;
+    pointer-events: auto;
+    transition: gap 0.16s ease, background-color 0.15s ease;
+}
+
+.gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn {
+    width: 0;
+    opacity: 0;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transition: width 0.16s ease, opacity 0.14s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-remove-hover-only,
+.gp-ft-label.is-remove-hover-only:hover,
+.gp-ft-label.is-remove-hover-only:focus-within,
+.gp-ft-label.is-remove-hover-only:has(.gp-ft-label-remove-btn.is-loading) {
+    gap: 5px;
+}
+
+.gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn,
+.gp-ft-label.is-remove-hover-only:hover .gp-ft-label-remove-btn,
+.gp-ft-label.is-remove-hover-only:focus-within .gp-ft-label-remove-btn,
+.gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn.is-loading {
+    width: calc(var(--ft-font-size) * 1.15);
+    opacity: 0.85;
+    margin: 0 -2px 0 0;
+    pointer-events: auto;
+}
+
+.gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn:hover {
+    opacity: 1;
+}
+
+/* Icon-only tag (when Unlabeled face text is empty and remove icon is enabled) */
+.gp-ft-label.is-icon-only {
+    gap: 0;
+}
+
+.gp-ft-label.is-icon-only.bg-pill-dark,
+.gp-ft-label.is-icon-only.bg-pill-dark-colored {
+    padding: 4px;
+}
+
+.gp-ft-label.is-icon-only.bg-solid-match {
+    padding: 3px;
+}
+
+.gp-ft-label.is-icon-only.bg-none {
+    padding: 2px;
+}
+
+.gp-ft-label.is-icon-only .gp-ft-label-remove-btn {
+    margin: 0;
+    width: calc(var(--ft-font-size) * 1.2);
+    height: calc(var(--ft-font-size) * 1.2);
+}
+
+.gp-ft-label.is-icon-only.is-remove-hover-only {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease, background-color 0.15s ease;
+}
+
+.gp-ft-label.is-icon-only.is-remove-hover-only .gp-ft-label-remove-btn {
+    width: calc(var(--ft-font-size) * 1.2);
+}
+
+.gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-icon-only.is-remove-hover-only,
+.gp-ft-label.is-icon-only.is-remove-hover-only:hover,
+.gp-ft-label.is-icon-only.is-remove-hover-only:focus-within,
+.gp-ft-label.is-icon-only.is-remove-hover-only:has(.gp-ft-label-remove-btn.is-loading) {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Selection toolbar "Wrong person" button (person search grid only) */
+.gp-ft-toolbar-remove-container {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+}
+
+.gp-ft-toolbar-remove-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--gp-active-accent, #A8C7FA);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.gp-ft-toolbar-remove-btn svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+    fill: currentColor;
+    pointer-events: none;
+}
+
+.gp-ft-toolbar-remove-btn:hover {
+    background-color: rgba(234, 67, 53, 0.16);
+    color: #f28b82 !important;
+}
+
+html.gp-theme-light .gp-ft-toolbar-remove-btn:hover,
+html.gp-timtools-theme-light .gp-ft-toolbar-remove-btn:hover {
+    background-color: rgba(217, 48, 37, 0.12);
+    color: #d93025 !important;
+}
+
+.gp-ft-toolbar-remove-btn:active {
+    transform: scale(0.92);
+}
+
+.gp-ft-toolbar-remove-btn.is-loading {
+    cursor: wait;
+    pointer-events: none;
+}
+
+.gp-ft-toolbar-remove-btn.is-loading svg {
+    animation: gpFtSpin 0.75s linear infinite;
 }
 
 .gp-face-box.is-clickable .gp-ft-label {
@@ -204,25 +432,25 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 }
 
 .gp-ft-label.pos-top-left {
-    bottom: calc(100% + var(--ft-label-gap));
+    bottom: calc(100% + var(--ft-label-gap) + var(--ft-crosshair-gap-y, 0px));
     left: 0;
     transform: none;
 }
 
 .gp-ft-label.pos-top-center {
-    bottom: calc(100% + var(--ft-label-gap));
+    bottom: calc(100% + var(--ft-label-gap) + var(--ft-crosshair-gap-y, 0px));
     left: 50%;
     transform: translateX(-50%);
 }
 
 .gp-ft-label.pos-bottom-left {
-    top: calc(100% + var(--ft-label-gap));
+    top: calc(100% + var(--ft-label-gap) + var(--ft-crosshair-gap-y, 0px));
     left: 0;
     transform: none;
 }
 
 .gp-ft-label.pos-bottom-center {
-    top: calc(100% + var(--ft-label-gap));
+    top: calc(100% + var(--ft-label-gap) + var(--ft-crosshair-gap-y, 0px));
     left: 50%;
     transform: translateX(-50%);
 }
@@ -267,8 +495,19 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
 }
 
-.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark {
-    background: rgba(20, 21, 24, 0.92);
+.gp-ft-label.bg-pill-dark-colored {
+    background: rgba(20, 21, 24, 0.8);
+    color: var(--ft-color);
+    padding: 3px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.42);
+}
+
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark,
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark-colored {
+    background: rgba(20, 21, 24, 0.94);
 }
 
 .gp-face-box.is-clickable:hover .gp-ft-label.bg-solid-match {
@@ -277,4 +516,329 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 
 .gp-face-box.is-clickable:hover .gp-ft-label.bg-none {
     text-decoration: underline;
+}
+
+/* Keep icon crisp without underline on tag text hover */
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-none .gp-ft-label-remove-btn {
+    text-decoration: none;
+}
+
+.gp-ft-label.bg-none .gp-ft-label-remove-btn {
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
+/* ── Info Panel -> People: Wrong Person Remove Button ── */
+li.nenVne.gp-ft-person-item {
+    position: relative !important;
+}
+
+.gp-ft-info-remove-btn {
+    position: absolute;
+    right: 3px;
+    top: 59px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+    background: transparent;
+    color: var(--gp-active-accent, #A8C7FA);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.78));
+    opacity: 0.92;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.15s ease, opacity 0.2s ease, filter 0.18s ease;
+}
+
+.gp-ft-info-remove-btn svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+    fill: currentColor;
+    pointer-events: none;
+}
+
+li.nenVne.gp-ft-person-item:hover .gp-ft-info-remove-btn,
+.gp-ft-info-remove-btn:focus-visible {
+    opacity: 1;
+}
+
+.gp-ft-info-remove-btn:hover {
+    background-color: rgba(234, 67, 53, 0.18) !important;
+    color: #f28b82 !important;
+    filter: none;
+    transform: scale(1.1);
+}
+
+.gp-ft-info-remove-btn:active {
+    transform: scale(0.92);
+}
+
+.gp-ft-info-remove-btn:focus-visible {
+    outline: 2px solid var(--gp-active-accent, #A8C7FA);
+    outline-offset: 1px;
+}
+
+/* Light theme overrides */
+html.gp-theme-light .gp-ft-info-remove-btn,
+html.gp-timtools-theme-light .gp-ft-info-remove-btn {
+    background: transparent;
+    color: var(--gp-active-accent, #0B57D0);
+    filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.85));
+}
+
+html.gp-theme-light .gp-ft-info-remove-btn:hover,
+html.gp-timtools-theme-light .gp-ft-info-remove-btn:hover {
+    background-color: rgba(217, 48, 37, 0.14) !important;
+    color: #d93025 !important;
+    filter: none;
+}
+
+.gp-ft-info-remove-btn.is-loading {
+    cursor: wait;
+    pointer-events: none;
+    opacity: 1;
+}
+
+.gp-ft-info-remove-btn.is-loading svg {
+    animation: gpFtSpin 0.75s linear infinite;
+}
+
+@keyframes gpFtSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Removal animation for li.nenVne */
+li.nenVne.gp-ft-removing {
+    overflow: hidden !important;
+    transition: opacity 0.24s ease-out, transform 0.24s ease-out, width 0.28s ease !important;
+    opacity: 1;
+}
+
+li.nenVne.gp-ft-removing.is-hidden {
+    opacity: 0 !important;
+    transform: scale(0.75) !important;
+    pointer-events: none !important;
+}
+
+/* ── Confirmation Modal Dialog (Material 3) ── */
+.gp-ft-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 2147483640;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    font-family: 'Google Sans', Roboto, RobotoDraft, Helvetica, Arial, sans-serif;
+    animation: gpFtFadeIn 0.18s ease-out;
+    overscroll-behavior: contain;
+}
+
+@keyframes gpFtFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes gpFtPopIn {
+    from { opacity: 0; transform: scale(0.92) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.gp-ft-modal-box {
+    background: #202124;
+    color: #e8eaed;
+    width: 90%;
+    max-width: 440px;
+    border-radius: 24px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    padding: 24px 24px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    animation: gpFtPopIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-sizing: border-box;
+}
+
+html.gp-theme-light .gp-ft-modal-box,
+html.gp-timtools-theme-light .gp-ft-modal-box {
+    background: #ffffff;
+    color: #1f1f1f;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.gp-ft-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.gp-ft-modal-icon-wrapper {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(234, 67, 53, 0.16);
+    color: #f28b82;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+html.gp-theme-light .gp-ft-modal-icon-wrapper,
+html.gp-timtools-theme-light .gp-ft-modal-icon-wrapper {
+    background: rgba(217, 48, 37, 0.12);
+    color: #d93025;
+}
+
+.gp-ft-modal-icon-wrapper svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.gp-ft-modal-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 500;
+    letter-spacing: -0.2px;
+}
+
+.gp-ft-modal-body {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #9aa0a6;
+    margin-bottom: 24px;
+    padding-left: 2px;
+}
+
+html.gp-theme-light .gp-ft-modal-body,
+html.gp-timtools-theme-light .gp-ft-modal-body {
+    color: #5f6368;
+}
+
+.gp-ft-modal-target-person {
+    color: #e8eaed;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+html.gp-theme-light .gp-ft-modal-target-person,
+html.gp-timtools-theme-light .gp-ft-modal-target-person {
+    color: #1f1f1f;
+}
+
+.gp-ft-modal-subtext {
+    display: block;
+    font-size: 12px;
+    margin-top: 8px;
+    color: #80868b;
+}
+
+.gp-ft-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.gp-ft-modal-btn {
+    height: 38px;
+    padding: 0 20px;
+    border-radius: 19px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    outline: none;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gp-ft-modal-btn:active {
+    transform: scale(0.96);
+}
+
+.gp-ft-modal-cancel-btn {
+    background: transparent;
+    color: var(--gp-active-accent, #8ab4f8);
+}
+
+.gp-ft-modal-cancel-btn:hover {
+    background: var(--gp-active-accent-12, rgba(138, 180, 248, 0.12));
+}
+
+.gp-ft-modal-confirm-btn {
+    background: #ea4335;
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.gp-ft-modal-confirm-btn:hover {
+    background: #d93025;
+}
+
+.gp-ft-modal-btn:focus-visible {
+    outline: 2px solid var(--gp-active-accent, #8ab4f8);
+    outline-offset: 2px;
+}
+
+/* Toast Notification */
+.gp-ft-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 24px;
+    background: #303134;
+    color: #e8eaed;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 2147483645;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    animation: gpFtToastIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    font-family: 'Google Sans', Roboto, Helvetica, Arial, sans-serif;
+    pointer-events: none;
+}
+
+html.gp-theme-light .gp-ft-toast,
+html.gp-timtools-theme-light .gp-ft-toast {
+    background: #202124;
+    color: #ffffff;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.gp-ft-toast.is-error {
+    background: #3c1f1e;
+    color: #f28b82;
+}
+
+html.gp-theme-light .gp-ft-toast.is-error,
+html.gp-timtools-theme-light .gp-ft-toast.is-error {
+    background: #fce8e6;
+    color: #c5221f;
+}
+
+.gp-ft-toast.is-leaving {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+@keyframes gpFtToastIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
 }

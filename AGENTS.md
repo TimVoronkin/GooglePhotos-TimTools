@@ -60,7 +60,7 @@ src/options/
 | `DragInTime` | `enableDragInTime` | `drag_in_time/` | `DaSgWe` | Interactive timeline modal to drag/reorder photos and batch-update timestamps (templates in `templates/`) |
 | `SmartArchiving` | `enableSmartArchiving` | `smart_archiving/` | `Z5xsfc`, `snAcKc`, `w7TP3c` | Per-account visibility filter albums with 1-click archive/unarchive toggles; includes `mobile_bookmarklet.js` |
 | `KmlExport` | `enableKmlExport` | `kml_export/` | — | Extracts GPS & timestamps from selected photos into KML routes (`ui`, `extractor`, `generator`, `main`; `Modules.KmlExport.Controller`) |
-| `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People; renderer reused in Options live preview |
+| `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b`, `h0xYQd` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People, optional "wrong person" removal icon on tags and Info thumbnails (confirm modal), renderer reused in Options live preview |
 | `DateSearch` | `enableDateSearch` | `date_search/` | — | Search bar calendar picker + EN/UK/RU natural-language date parsing |
 | `UpButton` | `enableUpButton` | `up_button/` | — | Viewer header button (`.rMGHCb`) that strips sub-context URL and jumps to main timeline (optional auto-close) |
 | `DeleteShortcut` | `enableDeleteShortcut` | `delete_shortcut/` | — | Physical `Delete`/`Enter`/`Escape` photo deletion with input-field guard |
@@ -104,7 +104,7 @@ All runtime code attaches to `window.TimTools`:
 | Active photo `<img>` | `img.BiCYpc` | No `[aria-hidden="true"]` ancestor; `rect.width > 0`; `visibility !== 'hidden'`; `display !== 'none'`; `opacity !== 0` |
 | Viewer top toolbar | `div.QtDoYb.MJvped[role="menubar"]` -> `div.c9yG5b` | Right-side action group |
 | Info sidebar | `.YW656b` | No `[aria-hidden="true"]`; visible computed style; `rect.left >= innerWidth * 0.4` |
-| People section | `div.rgXyU` (`div.wiOkb` header, `ul.cdLvR > li.nenVne > a.eNIBQd[data-id]`) | Visible rect; no `[aria-hidden="true"]` |
+| People section | `div.rgXyU` (`div.wiOkb` header, `ul.cdLvR > li.nenVne > a.eNIBQd[data-id]`) | Visible rect; no `[aria-hidden="true"]`. Note: `li.nenVne` is `88×123px` (includes label space below `88×88px` `div.ixNDbb` thumbnail) |
 | Albums list (Info) | `.KlIBpb` -> `li.hH3Q8d` -> `a.rugHuc` | Visible rect; no `[aria-hidden="true"]` |
 
 ### Critical Project-Wide Gotchas
@@ -133,9 +133,13 @@ Response: strip `)]}'\n`, filter lines containing `wrb.fr`, parse `JSON.parse(li
 | `DaSgWe` | Batch edit timestamps/tz | `[[[dedupKey, timestampSec, timezoneSec], ...]]` |
 | `VrseUb` | Item info (`dedupKey`, tz) — **no** face data | `[mediaKey, null, null, null, null]` |
 | `ycV3Nd` | Remove item from album | `[[albumItemKey]]` (`source-path: /album/${albumKey}`) |
-| `fDcn4b` | Photo metadata + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
+| `fDcn4b` | Photo metadata (`root[11]` = `dedupKey`) + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
+| `h0xYQd` | Remove face result ("Wrong person" inline; no follow-up RPC or undo) | `[null, [dedupKey], [photoKey], [1, [[1]]], [null, [[[[[null, clusterId]]]]]]]` |
+| `sCpehe` | Fetch cluster metadata before native "Remove results" dialog | `[[[clusterId]], [null, [null, [], [null, 1]]]]` |
 
-**Critical key trap:** `ycV3Nd` requires per-album `albumItemKey` (`snAcKc` `item[0]`), NOT global `photoKey`/`dedupKey` (`item[3]`). Always map via `snAcKc` first.
+**Critical key traps:**
+- `ycV3Nd` requires per-album `albumItemKey` (`snAcKc` `item[0]`), NOT global `photoKey`/`dedupKey` (`item[3]`). Always map via `snAcKc` first.
+- `h0xYQd` requires both `dedupKey` (`fDcn4b` `root[11]` or `VrseUb` `info[0][3]`) and `photoKey`, plus string `clusterId` (`data-id`). Do NOT pass numeric pair, secondary `+2^24` key, or `detectionId`.
 
 ---
 

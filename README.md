@@ -44,10 +44,11 @@ _Extract GPS coordinates, timestamps, and photo routes into KML for Google Earth
 
 _Overlay recognized face bounding boxes and name labels directly on photos._
 
-- **Info Panel Toggle:** Adds an accent-colored **Show face tags** / **Hide face tags** toggle right-aligned in the **People** row of the Info panel (`i`). Shown only on photos with detected cluster faces (never on videos).
+- **Info Panel Toggle:** Adds an accent-colored **Show face tags** / **Hide face tags** toggle right-aligned in the **People** row of the Info panel (`i`). Shown only on photos with detected cluster faces (never on videos). The toggle state persists across the browser (`chrome.storage.local`) and stays synced between tabs.
 - **Powered by Google Photos Recognition:** Reads face bounding boxes and cluster links from internal RPC (`fDcn4b`), including accounts where the native "Edit faces" UI is unavailable.
 - **Deep-Zoom & Transition Sync:** Tracks Google Photos' tiled deep-zoom pyramid (`XkWAb-Iak2Lc`) during zoom/pan and waits for slide-in animations to settle before revealing tags.
-- **Customizable Appearance & Live Preview:** Configure shared color (`Accent`, `White`, `Distinct per person`, or `Custom`), frame style (`Sharp`, `Rounded`, `Corner brackets`, `Ellipse`, or hidden), line thickness, tag position, font size, background style (with automatic contrast text), unlabeled face text, and clickability with a live preview in Options.
+- **Customizable Appearance & Live Preview:** Configure coloring mode (`Single color`, `By status` for named / unnamed / current person with distinctness warning, `Unique per person` deterministic from cluster ID with Full / Vivid / Pastel palettes, or `Unique per photo` max-contrast CIE Lab sequence), frame style (`Sharp`, `Rounded`, `Corner brackets`, `Ellipse`, `Crosshair`, or hidden), line thickness, tag position, font size, background style (including dark translucent pill with colored text), unlabeled face text, and clickability with a live preview in Options.
+- **Wrong Person Removal:** Optional `person-off` icon on face tags (matching tag text color, even when unlabeled text is empty, with optional hover-only reveal), in the bottom-right corner of each face thumbnail in **Info → People** (accent color with no idle background, turning red on hover; stays visible on videos too), and/or in the top selection toolbar on a person search page (batch removes selected photos). Sends Google Photos' native `h0xYQd` ("Wrong person") RPC with an optional confirmation dialog (`Remove` focused by default for fast `Enter` confirm).
 
 ### 5. Date Search & Picker
 

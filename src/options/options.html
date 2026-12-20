@@ -178,24 +178,67 @@
                     </label>
                 </div>
                 <p class="card-description">
-                    Shows bounding boxes and name labels over detected faces using Google Photos recognition data. Toggle them via <b>Show face tags</b> / <b>Hide face tags</b> in the Info → People header row.
+                    Shows bounding boxes and labels over detected faces. Toggle via <b>Show face tags</b> / <b>Hide face tags</b> in Info → People.
                 </p>
 
                 <div class="nested-settings" id="face-tags-sub-section">
                     <!-- Clickability settings -->
                     <div class="ft-click-group">
+                        <div class="ft-group-title">Click action</div>
                         <div class="nested-row">
                             <label class="custom-checkbox">
                                 <input type="checkbox" id="faceTagsClickableFaces">
                                 <span class="checkbox-box"></span>
-                                <span class="checkbox-text">Make faces clickable to open the person page</span>
+                                <span class="checkbox-text">Open person page on click</span>
                             </label>
                         </div>
                         <div class="nested-row ft-nested-indent" id="faceTagsOpenInNewTabRow">
                             <label class="custom-checkbox">
                                 <input type="checkbox" id="faceTagsOpenInNewTab">
                                 <span class="checkbox-box"></span>
-                                <span class="checkbox-text">Open person page in a new tab</span>
+                                <span class="checkbox-text">Open in new tab</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="ft-section-divider"></div>
+
+                    <!-- Wrong person removal settings -->
+                    <div class="ft-click-group">
+                        <div class="ft-group-title">Wrong person button</div>
+                        <div class="nested-row" id="faceTagsShowRemoveOnTagRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsShowRemoveOnTag">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Show on face tags</span>
+                            </label>
+                        </div>
+                        <div class="nested-row ft-nested-indent" id="faceTagsShowRemoveOnTagHoverOnlyRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsShowRemoveOnTagHoverOnly">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Reveal on hover only</span>
+                            </label>
+                        </div>
+                        <div class="nested-row" id="faceTagsShowRemoveInInfoRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsShowRemoveInInfo">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Show on faces in Info → People</span>
+                            </label>
+                        </div>
+                        <div class="nested-row" id="faceTagsShowRemoveInToolbarRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsShowRemoveInToolbar">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Show in toolbar for selected photos</span>
+                            </label>
+                        </div>
+                        <div class="nested-row" id="faceTagsRemoveConfirmRow">
+                            <label class="custom-checkbox">
+                                <input type="checkbox" id="faceTagsRemoveConfirm">
+                                <span class="checkbox-box"></span>
+                                <span class="checkbox-text">Confirm before removing</span>
                             </label>
                         </div>
                     </div>
@@ -205,22 +248,109 @@
                     <!-- Two-column display settings + live preview -->
                     <div class="face-tags-display-grid">
                         <div class="face-tags-controls">
-                            <!-- Shared color (applies to both frame and tag) -->
-                            <div class="ft-setting-row" id="faceTagsColorModeRow">
-                                <label class="ft-setting-label" for="faceTagsColorMode">Color</label>
-                                <select id="faceTagsColorMode" class="ft-select">
-                                    <option value="accent">Accent color</option>
-                                    <option value="white">White</option>
-                                    <option value="distinct">Distinct bright color per person</option>
-                                    <option value="custom">Custom color</option>
+                            <!-- Coloring mode (applies to both frame and tag) -->
+                            <div class="ft-setting-row" id="faceTagsColoringModeRow">
+                                <label class="ft-setting-label" for="faceTagsColoringMode">Color mode</label>
+                                <select id="faceTagsColoringMode" class="ft-select">
+                                    <option value="single">Single color</option>
+                                    <option value="status">By status</option>
+                                    <option value="per-person">Per person</option>
+                                    <option value="per-photo">Per photo</option>
                                 </select>
                             </div>
 
-                            <div class="ft-setting-row" id="faceTagsCustomColorRow" style="display: none;">
-                                <span class="ft-setting-label">Custom color</span>
-                                <div class="color-input-group">
-                                    <input type="color" id="faceTagsCustomColorPicker" class="color-preview-btn">
-                                    <input type="text" id="faceTagsCustomColorHex" class="color-hex-input" maxlength="7" placeholder="#00E5FF">
+                            <!-- Mode 1: Single color -->
+                            <div class="ft-setting-row ft-color-control-block" id="faceTagsSingleColorBlock">
+                                <span class="ft-setting-label">Base color</span>
+                                <div class="ft-color-picker-wrap">
+                                    <div class="color-input-group">
+                                        <input type="color" id="faceTagsSingleColorPicker" class="color-preview-btn">
+                                        <input type="text" id="faceTagsSingleColorHex" class="color-hex-input" maxlength="7" placeholder="#A8C7FA">
+                                    </div>
+                                    <div class="ft-color-presets" data-target="single">
+                                        <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
+                                        <button type="button" class="ft-preset-chip" data-value="#FFFFFF"><span class="ft-preset-dot" style="background:#FFFFFF"></span>White</button>
+                                        <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Mode 2: By status (3 colors + distinctness warning) -->
+                            <div class="ft-status-colors-group" id="faceTagsStatusColorsBlock" style="display: none;">
+                                <div class="ft-setting-row ft-color-control-block">
+                                    <span class="ft-setting-label">Named</span>
+                                    <div class="ft-color-picker-wrap">
+                                        <div class="color-input-group">
+                                            <input type="color" id="faceTagsStatusNamedPicker" class="color-preview-btn">
+                                            <input type="text" id="faceTagsStatusNamedHex" class="color-hex-input" maxlength="7" placeholder="#A8C7FA">
+                                        </div>
+                                        <div class="ft-color-presets" data-target="statusNamed">
+                                            <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#FFFFFF"><span class="ft-preset-dot" style="background:#FFFFFF"></span>White</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ft-setting-row ft-color-control-block">
+                                    <span class="ft-setting-label">Unnamed</span>
+                                    <div class="ft-color-picker-wrap">
+                                        <div class="color-input-group">
+                                            <input type="color" id="faceTagsStatusUnnamedPicker" class="color-preview-btn">
+                                            <input type="text" id="faceTagsStatusUnnamedHex" class="color-hex-input" maxlength="7" placeholder="#FF5252">
+                                        </div>
+                                        <div class="ft-color-presets" data-target="statusUnnamed">
+                                            <button type="button" class="ft-preset-chip" data-value="#FF5252"><span class="ft-preset-dot" style="background:#FF5252"></span>Red</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#F06292"><span class="ft-preset-dot" style="background:#F06292"></span>Pink</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#9AA0A6"><span class="ft-preset-dot" style="background:#9AA0A6"></span>Gray</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ft-setting-row ft-color-control-block">
+                                    <span class="ft-setting-label">Current</span>
+                                    <div class="ft-color-picker-wrap">
+                                        <div class="color-input-group">
+                                            <input type="color" id="faceTagsStatusCurrentPicker" class="color-preview-btn">
+                                            <input type="text" id="faceTagsStatusCurrentHex" class="color-hex-input" maxlength="7" placeholder="#FFD600">
+                                        </div>
+                                        <div class="ft-color-presets" data-target="statusCurrent">
+                                            <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#42A5F5"><span class="ft-preset-dot" style="background:#42A5F5"></span>Blue</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ft-contrast-warning" id="faceTagsContrastWarning" role="alert" style="display: none;">
+                                    <span class="ft-warning-icon" aria-hidden="true"></span>
+                                    <span class="ft-warning-text" id="faceTagsContrastWarningText">Selected colors look too similar.</span>
+                                </div>
+                            </div>
+
+                            <!-- Mode 3: Unique per person palette -->
+                            <div class="ft-setting-row" id="faceTagsPersonPaletteRow" style="display: none;">
+                                <label class="ft-setting-label" for="faceTagsPersonPalette">Palette</label>
+                                <select id="faceTagsPersonPalette" class="ft-select">
+                                    <option value="all">Full range</option>
+                                    <option value="vivid">Vivid</option>
+                                    <option value="pastel">Pastel</option>
+                                </select>
+                            </div>
+
+                            <!-- Mode 4: Unique per photo starting color -->
+                            <div class="ft-setting-row ft-color-control-block" id="faceTagsPhotoStartColorBlock" style="display: none;">
+                                <span class="ft-setting-label">Start color</span>
+                                <div class="ft-color-picker-wrap">
+                                    <div class="color-input-group">
+                                        <input type="color" id="faceTagsPhotoStartPicker" class="color-preview-btn">
+                                        <input type="text" id="faceTagsPhotoStartHex" class="color-hex-input" maxlength="7" placeholder="#FF5252">
+                                    </div>
+                                    <div class="ft-color-presets" data-target="photoStart">
+                                        <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
+                                        <button type="button" class="ft-preset-chip" data-value="#FFFFFF"><span class="ft-preset-dot" style="background:#FFFFFF"></span>White</button>
+                                        <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -228,18 +358,19 @@
 
                             <!-- Face frame settings -->
                             <div class="ft-setting-row">
-                                <label class="ft-setting-label" for="faceTagsFrameStyle">Face frame</label>
+                                <label class="ft-setting-label" for="faceTagsFrameStyle">Frame style</label>
                                 <select id="faceTagsFrameStyle" class="ft-select">
-                                    <option value="none">Do not display</option>
-                                    <option value="rect-sharp">Sharp rectangle</option>
-                                    <option value="rect-rounded">Rounded rectangle (Google style)</option>
-                                    <option value="corners">Corner brackets (4 corners)</option>
+                                    <option value="none">Hidden</option>
+                                    <option value="rect-sharp">Rectangle</option>
+                                    <option value="rect-rounded">Rounded</option>
+                                    <option value="corners">Corners</option>
                                     <option value="ellipse">Ellipse</option>
+                                    <option value="crosshair">Crosshair</option>
                                 </select>
                             </div>
 
                             <div class="ft-setting-row" id="faceTagsFrameWidthRow">
-                                <label class="ft-setting-label" for="faceTagsFrameWidthInput">Line thickness</label>
+                                <label class="ft-setting-label" for="faceTagsFrameWidthInput">Stroke width</label>
                                 <div class="ft-slider-group">
                                     <input type="range" id="faceTagsFrameWidthRange" class="ft-range" min="1" max="8" step="0.5">
                                     <div class="ft-number-wrap">
@@ -253,18 +384,18 @@
 
                             <!-- Name tag settings -->
                             <div class="ft-setting-row">
-                                <label class="ft-setting-label" for="faceTagsLabelPosition">Name tag</label>
+                                <label class="ft-setting-label" for="faceTagsLabelPosition">Label position</label>
                                 <select id="faceTagsLabelPosition" class="ft-select">
-                                    <option value="none">Do not display</option>
-                                    <option value="top-left">Top, left-aligned</option>
-                                    <option value="top-center">Top, centered</option>
-                                    <option value="bottom-left">Bottom, left-aligned</option>
-                                    <option value="bottom-center">Bottom, centered</option>
+                                    <option value="none">Hidden</option>
+                                    <option value="top-left">Top left</option>
+                                    <option value="top-center">Top center</option>
+                                    <option value="bottom-left">Bottom left</option>
+                                    <option value="bottom-center">Bottom center</option>
                                 </select>
                             </div>
 
                             <div class="ft-setting-row" id="faceTagsLabelFontSizeRow">
-                                <label class="ft-setting-label" for="faceTagsLabelFontSizeInput">Font size</label>
+                                <label class="ft-setting-label" for="faceTagsLabelFontSizeInput">Label size</label>
                                 <div class="ft-slider-group">
                                     <input type="range" id="faceTagsLabelFontSizeRange" class="ft-range" min="10" max="24" step="1">
                                     <div class="ft-number-wrap">
@@ -275,27 +406,42 @@
                             </div>
 
                             <div class="ft-setting-row" id="faceTagsLabelBgStyleRow">
-                                <label class="ft-setting-label" for="faceTagsLabelBgStyle">Tag background</label>
+                                <label class="ft-setting-label" for="faceTagsLabelBgStyle">Label style</label>
                                 <select id="faceTagsLabelBgStyle" class="ft-select">
-                                    <option value="none">No background (colored text)</option>
-                                    <option value="solid-match">Solid matching rectangle</option>
-                                    <option value="pill-dark">Dark translucent pill</option>
+                                    <option value="none">Text only</option>
+                                    <option value="solid-match">Solid fill</option>
+                                    <option value="pill-dark">Dark pill</option>
+                                    <option value="pill-dark-colored">Tinted dark pill</option>
                                 </select>
                             </div>
 
                             <div class="ft-setting-row" id="faceTagsUnlabeledTextRow">
-                                <label class="ft-setting-label" for="faceTagsUnlabeledText">Unlabeled face text</label>
-                                <input type="text" id="faceTagsUnlabeledText" class="ft-text-input" maxlength="40" placeholder="Leave empty to hide label">
+                                <label class="ft-setting-label" for="faceTagsUnlabeledText">Fallback label</label>
+                                <input type="text" id="faceTagsUnlabeledText" class="ft-text-input" maxlength="40" placeholder="Empty = no text">
                             </div>
                         </div>
 
-                        <!-- Right column: Live preview on face.svg -->
+                        <!-- Right column: Live preview with 3 faces (Current, Named, Unnamed) -->
                         <div class="face-tags-preview-panel">
-                            <span class="ft-preview-caption">Live preview</span>
+                            <span class="ft-preview-caption" id="faceTagsPreviewCaption">Live preview</span>
                             <div class="ft-preview-stage" id="faceTagsPreviewStage">
-                                <div class="ft-preview-face-wrap">
-                                    <span class="ft-preview-face-icon" aria-hidden="true"></span>
-                                    <div class="ft-preview-overlay" id="faceTagsPreviewOverlay"></div>
+                                <div class="ft-preview-group">
+                                    <div class="ft-preview-row-top">
+                                        <div class="ft-preview-face-wrap is-primary">
+                                            <span class="ft-preview-face-icon icon-face-default" aria-hidden="true"></span>
+                                            <div class="ft-preview-overlay" id="faceTagsPreviewOverlayCurrent"></div>
+                                        </div>
+                                    </div>
+                                    <div class="ft-preview-row-bottom">
+                                        <div class="ft-preview-face-wrap is-secondary">
+                                            <span class="ft-preview-face-icon icon-face-6" aria-hidden="true"></span>
+                                            <div class="ft-preview-overlay" id="faceTagsPreviewOverlayNamed"></div>
+                                        </div>
+                                        <div class="ft-preview-face-wrap is-secondary">
+                                            <span class="ft-preview-face-icon icon-face-3" aria-hidden="true"></span>
+                                            <div class="ft-preview-overlay" id="faceTagsPreviewOverlayUnnamed"></div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="ft-preview-palette" id="faceTagsPreviewPalette" style="display: none;" aria-hidden="true"></div>
