@@ -1,243 +1,162 @@
-# AI Developer Guidelines & Architecture Reference (Google Photos Tim Tools)
+# AGENTS.md — Google Photos Tim Tools
 
-This document is the single source of truth for AI agents and human developers modifying, maintaining, or creating new features in the **Google Photos Tim Tools** extension.
+Single source of truth for AI agents and developers. Follow every rule. Keep entries terse and current.
+
+## 1. Developer Preferences & Working Rules
+
+- Developer name: **Tim**.
+- Chat language: **Ukrainian**.
+- All code, comments, UI text, settings, docs, and commit messages: **English** only.
+- Do **NOT** create or push git commits unless Tim explicitly asks.
+- When Tim says **"запам'ятай це"**, **"поповни цим документацію"**, or similar -> record that specific rule/fact immediately (in `AGENTS.md` if project-wide, or as a concise code comment in the relevant module if single-module only).
+
+### Self-Maintenance Rules
+
+Update docs in the same task when you:
+- Add, rename, or remove a module or setting -> update **Repo Map**, **Active Modules Registry**, and `README.md`.
+- Discover or change a shared RPC schema, DOM selector, or SPA behavior -> update Sections **5–6**.
+- Fix a non-obvious project-wide bug -> add one concise rule to **Section 5** or **Section 6** (put single-module details as comments inside that module).
+- Change build commands or store metadata -> update **Section 8**.
+
+**Editing rules:**
+- Edit in-place. Replace or delete obsolete lines directly.
+- Do NOT add changelogs, dates, version histories, or "previously..." notes.
+- Write telegraphic imperative English (ASD-STE100): short sentences, active voice, one term = one meaning, minimal articles/filler.
+- Keep `AGENTS.md` lean: move single-module details into comments inside that module's code.
 
 ---
 
-## 1. Extension Architecture Overview
+## 2. Repo Map
 
-- **Platform:** Google Chrome Extension (Manifest V3).
-- **Core Scope:** Injected into `*://photos.google.com/*`.
-- **Global Namespace:** Everything is scoped under `window.TimTools`:
-  - `window.TimTools.Logger` — Unified debug logger.
-  - `window.TimTools.Settings` — Synchronized `chrome.storage.sync` settings wrapper.
-  - `window.TimTools.DOM` — DOM manipulation & element creation helpers.
-  - `window.TimTools.Theme` — Theme detector & manager (`dark` vs `light`).
-  - `window.TimTools.API` — Centralized Google Photos batchexecute RPC client & token extractor.
-  - `window.TimTools.Modules` — Container for all feature modules (e.g. `UpButton`, `DateSearch`, `DragInTime`, `SmartArchiving`, `AlbumQuickRemove`).
+Chrome Extension (Manifest V3). Scope: `*://photos.google.com/*`.
 
----
-
-## 2. Standard Checklist for Creating a New Module
-
-When adding a new module named `<NewModule>` (e.g., `MyFeature`):
-
-### Step 1: Module Directory & Files
-
-Create a subfolder in `src/content/modules/<my_feature>/`:
-
-- `src/content/modules/<my_feature>/<my_feature>.js`
-- `src/content/modules/<my_feature>/<my_feature>.css`
-
-Structure of `<my_feature>.js`:
-
-```javascript
-window.TimTools = window.TimTools || {};
-window.TimTools.Modules = window.TimTools.Modules || {};
-
-(function () {
-  const logger =
-    window.TimTools.Logger && window.TimTools.Logger.create
-      ? window.TimTools.Logger.create("MyFeature")
-      : {
-          log: (...args) => console.log("[GP-TimTools][MyFeature]", ...args),
-          warn: (...args) => console.warn("[GP-TimTools][MyFeature]", ...args),
-          error: (...args) =>
-            console.error("[GP-TimTools][MyFeature]", ...args),
-        };
-
-  const MyFeature = {
-    init: function () {
-      logger.log("Init MyFeature");
-      // Attach observers, listeners, etc.
-    },
-  };
-
-  window.TimTools.Modules.MyFeature = MyFeature;
-})();
+```text
+manifest.json                         # Entry point, script load order, version, local key
+scripts/build.js                      # Production ZIP builder (strips local "key")
+build.ps1                             # PowerShell build wrapper
+assets/icons/                         # 1:1 SVG masks (web-accessible)
+assets/logo/                          # Extension PNG icons (16/32/48/128)
+src/background/service_worker.js      # Background worker
+src/core/
+  logger.js                           # window.TimTools.Logger.create(name)
+  settings.js                         # window.TimTools.Settings (chrome.storage.sync)
+  dom_utils.js                        # window.TimTools.DOM (waitFor, createElement)
+  theme.js                            # window.TimTools.Theme (dark/light html classes)
+  api.js                              # window.TimTools.API (batchexecute + tokens)
+src/content/
+  main.js                             # Module boot + #gp-timtools-custom-colors generator
+  styles.css                          # Shared content styles
+  modules/<module_dir>/               # Feature modules (JS + CSS)
+src/options/
+  options.html                        # Settings cards UI
+  options.js                          # Storage sync, live previews, custom controls
+  styles.css                          # Options theme + icon mask classes
 ```
 
-### Step 2: Register in `manifest.json`
+### Active Modules Registry
 
-- Add `"src/content/modules/<my_feature>/<my_feature>.js"` to `content_scripts[0].js` (before `src/content/main.js`).
-- Add `"src/content/modules/<my_feature>/<my_feature>.css"` to `content_scripts[0].css`.
+| Module | `settings.js` Key | Folder | RPCs | Summary |
+|---|---|---|---|---|
+| `DragInTime` | `enableDragInTime` | `drag_in_time/` | `DaSgWe` | Interactive timeline modal to drag/reorder photos and batch-update timestamps (templates in `templates/`) |
+| `SmartArchiving` | `enableSmartArchiving` | `smart_archiving/` | `Z5xsfc`, `snAcKc`, `w7TP3c` | Per-account visibility filter albums with 1-click archive/unarchive toggles; includes `mobile_bookmarklet.js` |
+| `KmlExport` | `enableKmlExport` | `kml_export/` | — | Extracts GPS & timestamps from selected photos into KML routes (`ui`, `extractor`, `generator`, `main`; `Modules.KmlExport.Controller`) |
+| `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People; renderer reused in Options live preview |
+| `DateSearch` | `enableDateSearch` | `date_search/` | — | Search bar calendar picker + EN/UK/RU natural-language date parsing |
+| `UpButton` | `enableUpButton` | `up_button/` | — | Viewer header button (`.rMGHCb`) that strips sub-context URL and jumps to main timeline (optional auto-close) |
+| `DeleteShortcut` | `enableDeleteShortcut` | `delete_shortcut/` | — | Physical `Delete`/`Enter`/`Escape` photo deletion with input-field guard |
+| `AlbumQuickRemove` | `enableAlbumQuickRemove` | `album_quick_remove/` | `snAcKc`, `VrseUb`, `ycV3Nd` | One-click `✕` button next to each album in Info sidebar (`.KlIBpb` / `li.hH3Q8d`) with optional confirm modal |
 
-### Step 3: Add Default Settings in `src/core/settings.js`
-
-In `DEFAULTS`:
-
-```javascript
-enableMyFeature: true,
-```
-
-### Step 4: Register in Options Page
-
-1. **`src/options/options.html`:**
-   Add a `<section class="feature-card" id="card-myFeature">` with icon, title, toggle `<input type="checkbox" id="enableMyFeature">`, and description.
-2. **`src/options/styles.css`:**
-   Add a mask definition for the card icon:
-   ```css
-   .icon-my-feature {
-     mask-image: url("../../assets/icons/my-icon.svg");
-     -webkit-mask-image: url("../../assets/icons/my-icon.svg");
-   }
-   ```
-3. **`src/options/options.js`:**
-   - Define `const enableMyFeature = document.getElementById('enableMyFeature');`.
-   - Add to `cards` object: `myFeature: { toggle: enableMyFeature, card: document.getElementById('card-myFeature') }`.
-   - Add to `checkableInputs` array.
-   - Restore in `restoreOptions()`: `if (enableMyFeature) enableMyFeature.checked = items.enableMyFeature !== false;`.
-   - Save in `saveOptions()`: `enableMyFeature: enableMyFeature ? enableMyFeature.checked : true,`.
-
-### Step 5: Initialize in `src/content/main.js`
-
-In `init()`:
-
-```javascript
-if (settings.enableMyFeature) {
-  if (Modules.MyFeature) {
-    Modules.MyFeature.init();
-    logger.log("MyFeature module loaded.");
-  } else {
-    logger.error("MyFeature module missing!");
-  }
-}
-```
-
-### Step 6: Accent Colors Integration in `src/content/main.js`
-
-In `applyCustomIconColors(settings)`:
-
-- Determine icon color:
-  ```javascript
-  const myFeatureLightColor = isCustom ? customDarkAccent : "#444746";
-  const myFeatureDarkColor = isCustom ? customLightAccent : "#C4C7C5";
-  ```
-- Add CSS rules to `#gp-timtools-custom-colors` for light and dark themes.
+Options card order matches the table above, followed by `Theme & Accent Colors` and `Debug Logging`.
 
 ---
 
-## 3. Crucial Google Photos SPA & DOM Gotchas
+## 3. Core Namespace API
 
-### A. DOM Virtualization (Duplicate Inactive Elements)
-
-- Google Photos keeps cached virtual slides for adjacent photos in the DOM (often 9+ identical container elements).
-- **Rule:** NEVER use `document.querySelector('.some-class')` directly without checking geometry.
-- **Always filter by visibility and viewport:**
-  ```javascript
-  function getActiveContainer() {
-    const elements = document.querySelectorAll(".some-class");
-    for (const el of elements) {
-      const rect = el.getBoundingClientRect();
-      if (
-        rect.width > 0 &&
-        rect.height > 0 &&
-        rect.right > 0 &&
-        rect.left < window.innerWidth
-      ) {
-        if (!el.closest('[aria-hidden="true"]')) {
-          return el;
-        }
-      }
-    }
-    return null;
-  }
-  ```
-
-### B. Single Page Navigation (SPA Routing)
-
-- Google Photos transitions views and photos via History API without full page reloads.
-- **Rule:** Combine a `MutationObserver` on `document.body` (monitoring `childList`, `subtree`, and `attributes` like `class`, `style`, `aria-hidden`) with a safety polling interval (`setInterval(..., 500)`).
-- Keep track of `lastUrl = window.location.href` to trigger logic when the photo or route changes.
-
-### C. Event Bubbling & Google `jsaction`
-
-- Google Photos uses event delegation on parent containers and anchor tags (`<a class="rugHuc" ...>`).
-- If you inject custom buttons inside or adjacent to Google links, you **MUST** isolate click events:
-  ```javascript
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    // Handle action
-  });
-  btn.addEventListener("mousedown", (e) => {
-    e.stopPropagation();
-  });
-  ```
-
-### D. Isolated Content Script World & Session Tokens
-
-- Content scripts run in an isolated execution world and **cannot** read `window.WIZ_global_data` directly.
-- **Centralized Helper:** Always use `window.TimTools.API.getSessionData()` or `window.TimTools.API.makeRequest(rpcid, data, sourcePath)` from `src/core/api.js`.
-- It automatically parses DOM `<script>` tags for `SNlM0e`, `FdrFJe`, `cfb2h`, `eptZe`, and caches them across calls.
+All runtime code attaches to `window.TimTools`:
+- `Logger.create(name)` -> `{ log, warn, error }`. Prefix `[GP-TimTools][<name>]`. Silent when `enableDebugLogging === false`.
+- `Settings.get(keys)` / `Settings.getAll()` / `Settings.set(items)` -> Promise wrappers over `chrome.storage.sync`, merged with `DEFAULTS`.
+- `DOM.waitFor(selector, timeout)` / `DOM.createElement(tag, options)`.
+- `Theme.isDark()` / `Theme.setTheme('dark'|'light')`. Sets `html.gp-theme-{dark|light}` and `html.gp-timtools-theme-{dark|light}`.
+- `API.getSessionData(forceRefresh)` -> `{ at, fsid, bl, path, account }`. Parses `<script>` tags in isolated world.
+- `API.makeRequest(rpcid, requestData, sourcePath)` -> Promise resolving parsed `wrb.fr` inner JSON (or `null`).
 
 ---
 
-## 4. Google Photos Internal RPC (`batchexecute`) Mechanics
+## 4. New Module Checklist
 
-Google Photos web communicates with its servers via POST requests to:
-`https://photos.google.com${basePath}data/batchexecute?${paramsString}`
-
-### Request Structure
-
-- **Query parameters:** `rpcids`, `source-path`, `f.sid`, `bl`, `hl=en`, `soc-app=165`, `soc-platform=1`, `soc-device=1`, `pageId=none`, `rt=c`.
-- **Form Data body:**
-  ```javascript
-  const wrapped = [[[rpcid, JSON.stringify(requestData), null, "generic"]]];
-  const body = `f.req=${encodeURIComponent(JSON.stringify(wrapped))}&at=${encodeURIComponent(wizData.at)}&`;
-  ```
-- **Response Parsing:**
-  - Google returns `)]}'\n` followed by line chunks.
-  - Filter lines by `line.includes('wrb.fr')`.
-  - Parse line `JSON.parse(line)[0][2]` as inner JSON payload.
-
-### Known RPCs in this Extension
-
-| RPC ID   | Purpose                              | Request Data Structure                                      |
-| -------- | ------------------------------------ | ----------------------------------------------------------- |
-| `Z5xsfc` | Fetch all user albums                | `[null, null, null, null, 1, null, null, 100, [2], 5]`      |
-| `snAcKc` | Fetch items / photo keys in an album | `[albumMediaKey, pageId, null, null]`                       |
-| `w7TP3c` | Archive / Unarchive media items      | `[mappedKeys, null, 1]`                                     |
-| `DaSgWe` | Batch modify timestamps & timezones  | `[[[dedupKey, timestampSec, timezoneSec], ...]]`            |
-| `VrseUb` | Resolve item info (dedupKey, tz)     | `[mediaKey, null, null, null, null]`                        |
-| `ycV3Nd` | Remove item from album               | `[[albumItemKey]]` (with `source-path: /album/${albumKey}`) |
-
-### CRITICAL: Global Library Photo Key vs Album Item Key
-
-- A photo has a **global `dedupKey` / `mediaKey`** in the main timeline (shown in `/photo/<key>`).
-- When added to an album, Google Photos assigns an **internal `albumItemKey`** representing that photo's membership in that specific album.
-- In `snAcKc` response items:
-  - `item[0]` is the **`albumItemKey`**.
-  - `item[3]` is the global **`dedupKey`**.
-- Calling album removal (`ycV3Nd`) **REQUIRES `albumItemKey` (`item[0]`)**, not the global photo key!
-- **Rule:** Before calling `ycV3Nd`, always query `snAcKc` for that album to match the photo's global key and retrieve its `albumItemKey`.
+1. Create `src/content/modules/<snake_name>/<snake_name>.js` and `<snake_name>.css`.
+2. Register on `window.TimTools.Modules.<PascalName>` with `init()`. Use `Logger.create('<PascalName>')` with console fallback.
+3. Add JS before `src/content/main.js` and CSS in `manifest.json` -> `content_scripts[0]`.
+4. Add `enable<PascalName>: true` (and sub-keys) to `DEFAULTS` in `src/core/settings.js`.
+5. Update `src/options/options.html` (`<section class="feature-card" id="card-<camelName>">`), `src/options/styles.css` (`.icon-<kebab>` mask), and `src/options/options.js` (refs, `cards`, `checkableInputs`, `restoreOptions`, `saveOptions`).
+6. Initialize in `src/content/main.js` -> `init()`.
+7. Add icon/control color rules to `applyCustomIconColors()` in `src/content/main.js`.
+8. Update **Active Modules Registry** here and module list in `README.md`.
 
 ---
 
-## 5. UI, Theme, & Styling Rules
+## 5. Google Photos SPA & DOM Rules
 
-- **Theme Support:** Must always support both Dark (`#202124`) and Light (`#ffffff`) modes.
-- **Default Icon Colors (when Override Accent Colors is OFF):**
-  - Light theme: `#444746`.
-  - Dark theme: `#C4C7C5`.
-- **Custom Accent Colors:** Respect `:root` and `html` classes `--gp-active-accent`.
-- **Dialogs & Modals:**
-  - Follow Google Photos Material 3 dialog styling (rounded corners `24px`, subtle shadow, blurred backdrop).
-  - Trap key events so they do not bubble up to Google Photos background handlers.
-- **Icons & SVG Masks:**
-  - Icons stored in `assets/icons/` and rendered via CSS `mask-image` must be strictly well-formed, valid XML SVGs without extra content or unclosed tags.
-  - Keep viewBox aspect ratio 1:1 (square) and ensure ~85-88% optical fill (matching Material Design 24x24 keylines) so all toolbar, button, and card icons have consistent visual weight.
+### Common Verified Selectors
+
+| Element | Selector | Filter Rule |
+|---|---|---|
+| Active photo `<img>` | `img.BiCYpc` | No `[aria-hidden="true"]` ancestor; `rect.width > 0`; `visibility !== 'hidden'`; `display !== 'none'`; `opacity !== 0` |
+| Viewer top toolbar | `div.QtDoYb.MJvped[role="menubar"]` -> `div.c9yG5b` | Right-side action group |
+| Info sidebar | `.YW656b` | No `[aria-hidden="true"]`; visible computed style; `rect.left >= innerWidth * 0.4` |
+| People section | `div.rgXyU` (`div.wiOkb` header, `ul.cdLvR > li.nenVne > a.eNIBQd[data-id]`) | Visible rect; no `[aria-hidden="true"]` |
+| Albums list (Info) | `.KlIBpb` -> `li.hH3Q8d` -> `a.rugHuc` | Visible rect; no `[aria-hidden="true"]` |
+
+### Critical Project-Wide Gotchas
+
+1. **DOM virtualization:** Google caches 9+ inactive slides in DOM. Never call bare `document.querySelector()` without checking rect geometry and `[aria-hidden="true"]`.
+2. **MutationObserver self-loop freeze:** When observing `document.body` with `attributes: ['class','style',...]`, ignore mutations on your own injected nodes, coalesce bursts with `requestAnimationFrame`, and cache last geometry/state before writing `style.*`. Otherwise style updates recurse infinitely and freeze the tab.
+3. **Overlay `z-index`:** Fullscreen viewer sits above low `z-index` values. Use `max(maxAncestorZ + 1, 2000)` (below extension modals `10000+`).
+4. **Relative `./search/...` URL trap:** On `/photo/<id>`, `new URL('./search/...', location.href)` resolves to broken `/photo/search/...`. Build `${origin}${accountPrefix}/search/...` (preserving optional `/u/<n>`).
+5. **Event isolation (`jsaction`):** On injected buttons/clickable elements inside Google containers, call `e.preventDefault()`, `e.stopPropagation()`, `e.stopImmediatePropagation()` on `click`, and `e.stopPropagation()` on `mousedown`.
+6. **SPA routing:** Combine `MutationObserver` + safety `setInterval(..., 500)` tracking `lastUrl = location.href`.
+7. **Isolated world:** Content scripts cannot read `window.WIZ_global_data`. Always use `window.TimTools.API`.
 
 ---
 
-## 6. Build, Release, & Store Information
+## 6. Google Photos Internal RPC (`batchexecute`)
 
+Endpoint: `POST https://photos.google.com${basePath}data/batchexecute?${params}`
+Body: `f.req=${encodeURIComponent(JSON.stringify([[[rpcid, JSON.stringify(data), null, 'generic']]]))}&at=${encodeURIComponent(at)}&`
+Response: strip `)]}'\n`, filter lines containing `wrb.fr`, parse `JSON.parse(line)[0][2]`.
+
+| RPC ID | Purpose | Request Payload |
+|---|---|---|
+| `Z5xsfc` | List user albums | `[null, null, null, null, 1, null, null, 100, [2], 5]` |
+| `snAcKc` | List items in album | `[albumMediaKey, pageId, null, null]` |
+| `w7TP3c` | Archive / unarchive items | `[mappedKeys, null, 1]` (batch of 50) |
+| `DaSgWe` | Batch edit timestamps/tz | `[[[dedupKey, timestampSec, timezoneSec], ...]]` |
+| `VrseUb` | Item info (`dedupKey`, tz) — **no** face data | `[mediaKey, null, null, null, null]` |
+| `ycV3Nd` | Remove item from album | `[[albumItemKey]]` (`source-path: /album/${albumKey}`) |
+| `fDcn4b` | Photo metadata + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
+
+**Critical key trap:** `ycV3Nd` requires per-album `albumItemKey` (`snAcKc` `item[0]`), NOT global `photoKey`/`dedupKey` (`item[3]`). Always map via `snAcKc` first.
+
+---
+
+## 7. UI, Options & Asset Conventions
+
+- **Themes:** Support dark (`#202124`) and light (`#ffffff`).
+- **Default icon colors** (Override Accent Colors OFF): light `#444746`, dark `#C4C7C5`.
+- **Accents:** Use `--gp-active-accent`, `--gp-active-accent-12`, `--gp-active-accent-20` (from `#gp-timtools-custom-colors` in `src/content/main.js`).
+- **Dialogs:** Material 3 styling (`border-radius: 24px`, blurred backdrop). Trap `keydown`.
+- **Options cards:** Keep nested sub-settings visible when module toggle is OFF; dim via `.feature-card.disabled` only.
+- **Options controls:** Reuse `.ft-select` (animated themed dropdown) and `.ft-number-wrap` (dark-grey steppers) where applicable. Reuse module CSS/DOM builders directly for live previews.
+- **SVG masks (`assets/icons/`):** Valid XML, 1:1 square `viewBox`, ~85–88% optical fill (Material 24×24 keyline).
+
+---
+
+## 8. Build, Verification & Store
+
+- **Syntax check:** `node --check <file.js>`
+- **Manifest check:** `node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8')); console.log('OK')"`
+- **Build ZIP:** `npm run build` (or `.\build.ps1`). Outputs `dist/GooglePhotos-TimTools-v<version>.zip` and strips local `"key"`.
+- **Version bump:** Update `"version"` in `manifest.json` before store release.
 - **Chrome Web Store ID:** `jfbkeejcoccjomdfcnihgcohfmflaojn`
 - **Store URL:** `https://chromewebstore.google.com/detail/jfbkeejcoccjomdfcnihgcohfmflaojn`
 - **Reviews URL:** `https://chromewebstore.google.com/detail/jfbkeejcoccjomdfcnihgcohfmflaojn/reviews`
-- **Building a Release:**
-  - Run `npm run build` (or `.\build.ps1` in PowerShell).
-  - Always bump `"version"` in `manifest.json` before building a new release for Chrome Web Store.
-  - The build script outputs a clean `dist/GooglePhotos-TimTools-v<version>.zip` ready for upload to the Chrome Web Store Developer Dashboard.
-  - It automatically strips the local `"key"` property required only for unpacked development.

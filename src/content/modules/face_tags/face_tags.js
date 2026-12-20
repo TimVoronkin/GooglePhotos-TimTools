@@ -828,6 +828,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return promise;
         },
 
+        // fDcn4b face schema (3-level join; face data is NOT at d[0][2][25]):
+        //   root[6], root[7]  = EXIF-oriented width, height (px)
+        //   root[18]          = recognized clusters (p[0][0]=39-char clusterId, p[0][1][1]=numericId,
+        //                       p[1][0]=avatar base URL without suffix, p[1][3]=photoCount,
+        //                       p[1][5]=name or null, p[7]=[2,1] named / [2] unnamed)
+        //   root[20]          = join table (link[0][0]=clusterId, link[1][0]=56-char detectionId).
+        //                       Each face usually has 2 links: primary 1677xxxx-1678xxxx + internal
+        //                       3355xxxx-3356xxxx. Match only links whose clusterId exists in root[18].
+        //   root[21]          = boxes (box[0][0]=detectionId, box[1]=[x1,y1,x2,y2] 0..1 EXIF-oriented).
+        //                       Trailing [null,null,null,1] is identical across all 3 face tiers.
+        // Notes:
+        //   - Avatar URL tokens (AP1Gcz...) are pre-cropped server-side; even =s0 returns a face crop.
+        //   - /search/<param> is URL-encoded Base64 protobuf whose Field 5 timestamp changes per render.
+        //     Do not compare raw base64 strings; extract the 39-char AF1Qip... key from Field 4.2.1.1.1.2.
         parseFaceData: function (payload) {
             const root = payload && Array.isArray(payload[0]) ? payload[0] : null;
             if (!root) {
@@ -1072,7 +1086,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             if (baseRect.width <= 0 || baseRect.height <= 0) return null;
 
             // Google Photos deep-zoom tiled pyramid: largest visible img.XkWAb-Iak2Lc inside div.VmkiKe
-            // (Lives inside an aria-hidden="true" layer; minimap is ~266x266 so skip <= 320px)
+            // (Lives inside an aria-hidden="true" layer; minimap is ~266x266 so skip <= 320px.)
+            // Pyramid element is square (width ~= height) and photo is anchored at top-left (bestRect.left, bestRect.top).
             const pyramids = vm.querySelectorAll('img.XkWAb-Iak2Lc');
             let bestRect = null;
             let bestArea = 0;

@@ -40,7 +40,16 @@ _Extract GPS coordinates, timestamps, and photo routes into KML for Google Earth
 - **Chronological Route Generation:** Generates a continuous `LineString` GPS track and individual waypoint `Placemarks` with direct links back to each photo.
 - **Configurable Destination:** Choose whether to save into a dedicated subfolder in your Downloads directory and specify custom filename prefixes and date patterns (e.g., `MyExport_YYYY-MM-DD.kml`).
 
-### 4. Date Search & Picker
+### 4. Face Tags
+
+_Overlay recognized face bounding boxes and name labels directly on photos._
+
+- **Info Panel Toggle:** Adds an accent-colored **Show face tags** / **Hide face tags** toggle right-aligned in the **People** row of the Info panel (`i`). Shown only on photos with detected cluster faces (never on videos).
+- **Powered by Google Photos Recognition:** Reads face bounding boxes and cluster links from internal RPC (`fDcn4b`), including accounts where the native "Edit faces" UI is unavailable.
+- **Deep-Zoom & Transition Sync:** Tracks Google Photos' tiled deep-zoom pyramid (`XkWAb-Iak2Lc`) during zoom/pan and waits for slide-in animations to settle before revealing tags.
+- **Customizable Appearance & Live Preview:** Configure shared color (`Accent`, `White`, `Distinct per person`, or `Custom`), frame style (`Sharp`, `Rounded`, `Corner brackets`, `Ellipse`, or hidden), line thickness, tag position, font size, background style (with automatic contrast text), unlabeled face text, and clickability with a live preview in Options.
+
+### 5. Date Search & Picker
 
 _Instant date navigation and natural language search parsing._
 
@@ -48,7 +57,7 @@ _Instant date navigation and natural language search parsing._
 - **Interactive Calendar:** Pick any day, month, or year from a custom Material-styled calendar dropdown to jump directly to that date in your timeline.
 - **Natural Language Parsing:** Automatically understands typed dates in English, Ukrainian, and Russian (e.g., _"15 May"_, _"15 травня"_, _"2023.08.12"_) and formats them into Google Photos' search syntax.
 
-### 5. Up Navigation Button
+### 6. Up Navigation Button
 
 _Escape albums and searches back to the main timeline without losing your place._
 
@@ -56,7 +65,7 @@ _Escape albums and searches back to the main timeline without losing your place.
 - **URL Parameter Stripping:** Removes contextual tracking queries from the URL and opens the identical photo in the primary photostream timeline.
 - **Optional Auto-Close:** Configure whether clicking "Up" automatically closes the single photo view to land directly on the grid.
 
-### 6. Delete Shortcut
+### 7. Delete Shortcut
 
 _Native physical keyboard shortcut to delete photos quickly._
 
@@ -64,7 +73,7 @@ _Native physical keyboard shortcut to delete photos quickly._
 - **Keyboard Confirmation:** Press `Enter` to confirm the deletion modal or `Escape` to dismiss.
 - **Input Guard:** Smartly ignores keystrokes whenever typing inside text fields, search bars, or description editors.
 
-### 7. Quick Remove from Album (AlbumQuickRemove)
+### 8. Quick Remove from Album (AlbumQuickRemove)
 
 _One-click detachment of photos from albums inside the Info sidebar._
 
@@ -143,7 +152,7 @@ To generate a clean production-ready `.zip` archive for uploading to the [Chrome
 
 - **Local Execution:** All script operations run strictly inside your browser session.
 - **No Remote Tracking:** No third-party analytics, metrics, external APIs, or remote servers.
-- **Standard Permissions:** Uses only standard Chrome APIs (`storage` for settings, `downloads` for KML files, `clipboardWrite` for bookmarklet export, and `tabs` for KML multi-tab scraping).
+- **Standard Permissions:** Uses only standard Chrome APIs (`storage` for settings, `downloads` for KML files, and `clipboardWrite` for bookmarklet export).
 
 ## 💖 Support the Developer
 
