@@ -111,11 +111,12 @@ All runtime code attaches to `window.TimTools`:
 
 1. **DOM virtualization:** Google caches 9+ inactive slides in DOM. Never call bare `document.querySelector()` without checking rect geometry and `[aria-hidden="true"]`.
 2. **MutationObserver self-loop freeze:** When observing `document.body` with `attributes: ['class','style',...]`, ignore mutations on your own injected nodes, coalesce bursts with `requestAnimationFrame`, and cache last geometry/state before writing `style.*`. Otherwise style updates recurse infinitely and freeze the tab.
-3. **Overlay `z-index`:** Fullscreen viewer sits above low `z-index` values. Use `max(maxAncestorZ + 1, 2000)` (below extension modals `10000+`).
-4. **Relative `./search/...` URL trap:** On `/photo/<id>`, `new URL('./search/...', location.href)` resolves to broken `/photo/search/...`. Build `${origin}${accountPrefix}/search/...` (preserving optional `/u/<n>`).
+3. **Overlay stacking context & `z-index`:** Direct `<body>` children cannot sit between `img.BiCYpc` and the 3-dot menu / toolbar / minimap because `c-wiz.Cv8Rjc` traps the viewer at `z-index: 450` and `div.QtDoYb` (`height: 64px`, `pointer-events: auto` even at `opacity: 0`) traps the 3-dot menu (`z: 7001`) at `z-index: 200`. Mount viewer overlays inside `div.fzyONc` (NO `.QtVoBc` required — Google omits `.QtVoBc` when Info panel is closed!) at `z-index: 10`, or inside `div.LP85Mb > div.NF1Dnd` (`z-index: 1002`, before minimap `div.XkWAb-pVNTue` `z: 1003`) when zoomed. For exact zoomed photo bounds, use `div.LP85Mb > div.NF1Dnd > div.XkWAb-GfpNfc` (NOT `img.XkWAb-Iak2Lc`, which is the square power-of-two padded `z0` tile).
+4. **Search URL encoding trap:** Build `${origin}${accountPrefix}/search/${token}` (preserving optional `/u/<n>`; never relative `./search/...` from `/photo/<id>`). Use **standard Base64** (`+`, `/`) wrapped with `encodeURIComponent(btoa(bin))` — NOT base64url (`-`, `_`), which fails Google's decoder and redirects to a text search (`ClBDZ0Fp...`).
 5. **Event isolation (`jsaction`):** On injected buttons/clickable elements inside Google containers, call `e.preventDefault()`, `e.stopPropagation()`, `e.stopImmediatePropagation()` on `click`, and `e.stopPropagation()` on `mousedown`.
 6. **SPA routing:** Combine `MutationObserver` + safety `setInterval(..., 500)` tracking `lastUrl = location.href`.
 7. **Isolated world:** Content scripts cannot read `window.WIZ_global_data`. Always use `window.TimTools.API`.
+8. **Idle grid spinner bug:** Google Photos leaves `.sqMJGc .aARzrd[aria-hidden="true"]` visible and animating behind grid tiles; hidden via `src/content/styles.css`.
 
 ---
 

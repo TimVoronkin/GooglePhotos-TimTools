@@ -35,3 +35,8 @@
 .gp-kml-export-btn[title] {
     position: relative;
 }
+
+/* Fix Google Photos bug: idle date-header spinner remains visible & animating behind grid photos */
+.sqMJGc .aARzrd[aria-hidden="true"] {
+    display: none !important;
+}

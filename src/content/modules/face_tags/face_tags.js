@@ -29,8 +29,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         faceTagsColoringMode: 'single',
         faceTagsSingleColor: 'accent',
         faceTagsStatusNamedColor: 'accent',
-        faceTagsStatusUnnamedColor: '#FF5252',
         faceTagsStatusCurrentColor: '#FFD600',
+        faceTagsStatusUnnamedColor: '#FF5252',
+        faceTagsShowUnclustered: false,
+        faceTagsStatusUnclusteredColor: '#9AA0A6',
         faceTagsPersonPalette: 'all',
         faceTagsPhotoStartColor: '#FF5252',
         faceTagsFrameStyle: 'corners',
@@ -233,6 +235,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         const mode = settings.faceTagsColoringMode || 'single';
         switch (mode) {
             case 'status': {
+                if (context.isUnclustered) {
+                    return resolveSettingColorHex(settings.faceTagsStatusUnclusteredColor, settings, '#9AA0A6');
+                }
                 if (context.isCurrentPerson) {
                     return resolveSettingColorHex(settings.faceTagsStatusCurrentColor, settings, '#FFD600');
                 }
@@ -271,15 +276,15 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         return bytes;
     }
 
-    function bytesToBase64Url(bytes) {
+    function bytesToBase64(bytes) {
         let bin = '';
         for (let i = 0; i < bytes.length; i++) {
             bin += String.fromCharCode(bytes[i]);
         }
-        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+        return btoa(bin);
     }
 
-    function base64UrlToString(input) {
+    function base64ToString(input) {
         try {
             let b64 = decodeURIComponent(input).replace(/-/g, '+').replace(/_/g, '/');
             while (b64.length % 4) b64 += '=';
@@ -291,7 +296,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
     function buildPersonSearchUrl(clusterId) {
         if (!clusterId || typeof clusterId !== 'string') return null;
-        // Exact protobuf layout used by Google Photos person links (Field 1="", Field 4.2.1.1.1.2=clusterId, Field 5=timestampMs)
+        // Google Photos expects STANDARD Base64 (+ and /, URL-encoded via encodeURIComponent), NOT base64url (- and _).
+        // Using base64url causes Google's strict decoder to fail and wrap the token as a plain text search (ClBDZ0Fp...).
+        // Protobuf layout: Field 1="", Field 4.2.1.1.1.2=clusterId, Field 5=timestampMs.
         const keyBytes = [];
         for (let i = 0; i < clusterId.length; i++) {
             keyBytes.push(clusterId.charCodeAt(i) & 0x7f);
@@ -308,7 +315,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         );
         const tsBytes = [0x28, ...encodeVarint(Date.now())];
         const msg = [0x0a, 0x00, ...wrapField(0x22, f4), ...tsBytes];
-        const encoded = bytesToBase64Url(msg);
+        const encoded = encodeURIComponent(bytesToBase64(msg));
         const accountMatch = window.location.pathname.match(/^(\/u\/\d+)/);
         const accountPrefix = accountMatch ? accountMatch[1] : '';
         return `${window.location.origin}${accountPrefix}/search/${encoded}`;
@@ -317,7 +324,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
     function extractCurrentSearchClusterId() {
         const match = window.location.pathname.match(/\/search\/([^/]+)/);
         if (!match || !match[1]) return null;
-        const decoded = base64UrlToString(match[1]);
+        const decoded = base64ToString(match[1]);
         if (!decoded) return null;
         const keyMatch = decoded.match(/AF1Qip[A-Za-z0-9_-]{30,50}/);
         return keyMatch ? keyMatch[0] : null;
@@ -363,6 +370,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             options.colorIndex,
             {
                 isNamed: face.isNamed,
+                isUnclustered: Boolean(face.isUnclustered),
                 isCurrentPerson: Boolean(options.isCurrentPerson),
                 photoColors: options.photoColors
             }
@@ -374,23 +382,33 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         const fontSize = Math.max(10, Math.min(24, Number(settings.faceTagsLabelFontSize) || 13));
         const bgStyle = settings.faceTagsLabelBgStyle || 'pill-dark';
 
+        const splitLayers = Boolean(options.splitLayers);
+        const applyBoxProps = (el) => {
+            el.style.setProperty('--ft-color', color);
+            el.style.setProperty('--ft-stroke-width', `${frameWidth}px`);
+            el.style.setProperty('--ft-font-size', `${fontSize}px`);
+            el.style.setProperty('--ft-contrast-text', contrastText);
+            el.style.setProperty('--ft-label-gap', `${Math.max(5, Math.round(frameWidth + 3))}px`);
+            if (Array.isArray(face.bbox) && face.bbox.length === 4) {
+                const [x1, y1, x2, y2] = face.bbox;
+                el.style.left = `${x1 * 100}%`;
+                el.style.top = `${y1 * 100}%`;
+                el.style.width = `${(x2 - x1) * 100}%`;
+                el.style.height = `${(y2 - y1) * 100}%`;
+                el.dataset.bw = String(x2 - x1);
+                el.dataset.bh = String(y2 - y1);
+            }
+        };
+
         const box = document.createElement('div');
         box.className = 'gp-face-box';
-        box.style.setProperty('--ft-color', color);
-        box.style.setProperty('--ft-stroke-width', `${frameWidth}px`);
-        box.style.setProperty('--ft-font-size', `${fontSize}px`);
-        box.style.setProperty('--ft-contrast-text', contrastText);
-        box.style.setProperty('--ft-label-gap', `${Math.max(5, Math.round(frameWidth + 3))}px`);
+        applyBoxProps(box);
 
-        // Coordinates [x1, y1, x2, y2] normalized 0..1
-        if (Array.isArray(face.bbox) && face.bbox.length === 4) {
-            const [x1, y1, x2, y2] = face.bbox;
-            box.style.left = `${x1 * 100}%`;
-            box.style.top = `${y1 * 100}%`;
-            box.style.width = `${(x2 - x1) * 100}%`;
-            box.style.height = `${(y2 - y1) * 100}%`;
-            box.dataset.bw = String(x2 - x1);
-            box.dataset.bh = String(y2 - y1);
+        let labelAnchor = box;
+        if (splitLayers) {
+            labelAnchor = document.createElement('div');
+            labelAnchor.className = 'gp-ft-label-anchor';
+            applyBoxProps(labelAnchor);
         }
 
         // Frame
@@ -408,6 +426,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 if (options.preview) {
                     box.style.setProperty('--ft-crosshair-size', '150%');
                     box.style.setProperty('--ft-crosshair-gap-y', '18px');
+                    if (splitLayers) {
+                        labelAnchor.style.setProperty('--ft-crosshair-size', '150%');
+                        labelAnchor.style.setProperty('--ft-crosshair-gap-y', '18px');
+                    }
                 }
             }
             box.appendChild(frame);
@@ -421,9 +443,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             labelText = String(settings.faceTagsUnlabeledText ?? '').trim();
         }
 
-        const hasLabelText = labelText.length > 0;
-        const showRemoveIcon = Boolean(settings.faceTagsShowRemoveOnTag && (face.clusterId || options.preview));
+        const isUnclustered = Boolean(face.isUnclustered);
+        const hasLabelText = !isUnclustered && labelText.length > 0;
+        const showRemoveIcon = !isUnclustered && Boolean(settings.faceTagsShowRemoveOnTag && (face.clusterId || options.preview));
 
+        let labelEl = null;
         if (labelPos !== 'none' && (hasLabelText || showRemoveIcon)) {
             const label = document.createElement('div');
             label.className = `gp-ft-label pos-${labelPos} bg-${bgStyle}`;
@@ -445,6 +469,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const isHoverOnly = settings.faceTagsShowRemoveOnTagHoverOnly === true;
                 if (isHoverOnly) {
                     box.classList.add('is-remove-hover-only');
+                    labelAnchor.classList.add('is-remove-hover-only');
                     label.classList.add('is-remove-hover-only');
                 }
 
@@ -480,40 +505,70 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 label.appendChild(removeBtn);
             }
 
-            box.appendChild(label);
+            labelAnchor.appendChild(label);
+            labelEl = label;
         }
 
-        // Clickability (build search URL directly from clusterId even when Info panel is closed)
-        const targetHref = face.href || buildPersonSearchUrl(face.clusterId);
-        if (settings.faceTagsClickableFaces && targetHref && !options.preview) {
-            box.classList.add('is-clickable');
-            box.setAttribute('role', 'link');
-            box.setAttribute('tabindex', '0');
-            box.setAttribute('aria-label', labelText ? `Open ${labelText}` : 'Open person');
+        // Link hover state between split frame box and label anchor so hovering either highlights frame & reveals remove icon
+        if (splitLayers) {
+            const setHovered = (on) => {
+                box.classList.toggle('is-hovered', on);
+                labelAnchor.classList.toggle('is-hovered', on);
+            };
+            box.addEventListener('mouseenter', () => setHovered(true));
+            box.addEventListener('mouseleave', () => setHovered(false));
+            if (labelEl) {
+                labelEl.addEventListener('mouseenter', () => setHovered(true));
+                labelEl.addEventListener('mouseleave', () => setHovered(false));
+            }
+        }
 
-            const navigate = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                e.stopImmediatePropagation();
-                if (settings.faceTagsOpenInNewTab) {
-                    window.open(targetHref, '_blank', 'noopener,noreferrer');
-                } else {
+        // Clickability: unclustered faces have no cluster page, so they are frame-only
+        const targetHref = isUnclustered ? null : (face.href || buildPersonSearchUrl(face.clusterId));
+        if (!isUnclustered && settings.faceTagsClickableFaces && targetHref && !options.preview) {
+            const wireNavigation = (el) => {
+                el.classList.add('is-clickable');
+                el.setAttribute('role', 'link');
+                el.setAttribute('tabindex', '0');
+                el.setAttribute('aria-label', labelText ? `Open ${labelText}` : 'Open person');
+
+                const navigate = (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                    if (settings.faceTagsOpenInNewTab) {
+                        window.open(targetHref, '_blank', 'noopener,noreferrer');
+                        return;
+                    }
+                    // Use Google's native SPA link when visible in Info panel for instant navigation
+                    if (face.clusterId) {
+                        const nativeLink = document.querySelector(`div.rgXyU a.eNIBQd[data-id="${CSS.escape(face.clusterId)}"]`);
+                        if (nativeLink && !nativeLink.closest('[aria-hidden="true"]')) {
+                            nativeLink.click();
+                            return;
+                        }
+                    }
                     window.location.href = targetHref;
-                }
+                };
+
+                el.addEventListener('click', navigate);
+                el.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                });
+                el.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        navigate(e);
+                    }
+                });
             };
 
-            box.addEventListener('click', navigate);
-            box.addEventListener('mousedown', (e) => {
-                e.stopPropagation();
-            });
-            box.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    navigate(e);
-                }
-            });
+            wireNavigation(box);
+            if (splitLayers && labelEl) {
+                wireNavigation(labelAnchor);
+            }
         }
 
-        return box;
+        return splitLayers ? { box, labelAnchor } : box;
     }
 
     // ── Module Implementation ────────────────────────────────────
@@ -526,6 +581,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _currentPhotoKey: null,
         _currentDedupKey: null,
         _currentFaces: null,
+        _currentUnclusteredFaces: null,
         _sourceDimensions: null,
         _faceCache: new Map(),         // photoId -> { faces, width, height, dedupKey }
         _inFlight: new Map(),          // photoId -> Promise
@@ -533,6 +589,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _clusterHrefCache: new Map(),  // clusterId -> full URL string
         _viewportEl: null,
         _layerEl: null,
+        _framesLayerEl: null,
+        _labelsLayerEl: null,
+        _mountMode: '',
         _syncRafId: null,
         _syncActiveUntil: 0,
         _mutationRafId: null,
@@ -828,6 +887,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this._currentPhotoKey = null;
                 this._currentDedupKey = null;
                 this._currentFaces = null;
+                this._currentUnclusteredFaces = null;
                 this._sourceDimensions = null;
                 this._renderedKey = '';
                 this.hideOverlay();
@@ -841,6 +901,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this._currentPhotoKey = photoKey;
                 this._currentDedupKey = null;
                 this._currentFaces = null;
+                this._currentUnclusteredFaces = null;
                 this._sourceDimensions = null;
                 this._renderedKey = '';
                 this._lastGeomKey = '';
@@ -858,6 +919,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const cached = this._faceCache.get(photoKey);
                 if (cached) {
                     this._currentFaces = cached.faces;
+                    this._currentUnclusteredFaces = cached.unclusteredFaces || [];
                     this._currentDedupKey = cached.dedupKey || null;
                     this._sourceDimensions = { width: cached.width, height: cached.height };
                     this.harvestPeopleDomHrefs();
@@ -1462,19 +1524,25 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     if (this._currentPhotoKey !== photoKey) return;
 
                     this._currentFaces = parsed.faces;
+                    this._currentUnclusteredFaces = parsed.unclusteredFaces || [];
                     this._currentDedupKey = parsed.dedupKey || null;
                     this._sourceDimensions = { width: parsed.width, height: parsed.height };
                     this.harvestPeopleDomHrefs();
                     this.syncToggleButton();
                     this.syncInfoRemoveButtons();
 
-                    if (this._tagsVisible && !this._isSettling && parsed.faces.length > 0) {
+                    const hasVisibleFaces = parsed.faces.length > 0 || (
+                        this._settings.faceTagsColoringMode === 'status'
+                        && this._settings.faceTagsShowUnclustered === true
+                        && this._currentUnclusteredFaces.length > 0
+                    );
+                    if (this._tagsVisible && !this._isSettling && hasVisibleFaces) {
                         this.renderOverlay(true);
-                    } else if (!this._tagsVisible || parsed.faces.length === 0) {
+                    } else if (!this._tagsVisible || !hasVisibleFaces) {
                         this.hideOverlay();
                     }
 
-                    logger.log(`Loaded ${parsed.faces.length} cluster face(s) for [${photoKey}]`);
+                    logger.log(`Loaded ${parsed.faces.length} cluster face(s) and ${this._currentUnclusteredFaces.length} unclustered face(s) for [${photoKey}]`);
                 } catch (err) {
                     logger.warn(`Failed to fetch fDcn4b for [${photoKey}]:`, err);
                 } finally {
@@ -1504,7 +1572,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         parseFaceData: function (payload) {
             const root = payload && Array.isArray(payload[0]) ? payload[0] : null;
             if (!root) {
-                return { faces: [], width: 0, height: 0, dedupKey: null };
+                return { faces: [], unclusteredFaces: [], width: 0, height: 0, dedupKey: null };
             }
 
             const width = typeof root[6] === 'number' ? root[6] : 0;
@@ -1550,8 +1618,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 }
             }
 
-            // 3. Join boxes from d[0][21] (render only Tier 1 & Tier 2 clusters present in d[0][18])
+            // 3. Join boxes from d[0][21] (clustered Tier 1/2 + optional Tier 3 unclustered detections)
             const faces = [];
+            const unclusteredFaces = [];
             for (const boxEntry of boxesArr) {
                 const detectionId = boxEntry?.[0]?.[0];
                 const bbox = boxEntry?.[1];
@@ -1561,7 +1630,21 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 if (!isValidBbox || bbox[2] <= bbox[0] || bbox[3] <= bbox[1]) continue;
 
                 const clusterId = clusterByDetectionId.get(detectionId);
-                if (!clusterId) continue; // Skip Tier 3 unclustered background faces
+                if (!clusterId) {
+                    unclusteredFaces.push({
+                        detectionId,
+                        clusterId: null,
+                        numericId: null,
+                        bbox,
+                        name: null,
+                        isNamed: false,
+                        isUnclustered: true,
+                        avatarBaseUrl: null,
+                        photoCount: null,
+                        href: null
+                    });
+                    continue;
+                }
 
                 const cluster = clustersById.get(clusterId);
                 if (!cluster) continue;
@@ -1573,13 +1656,14 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     bbox,
                     name: cluster.name,
                     isNamed: cluster.isNamed,
+                    isUnclustered: false,
                     avatarBaseUrl: cluster.avatarBaseUrl,
                     photoCount: cluster.photoCount,
                     href: this._clusterHrefCache.get(cluster.clusterId) || null
                 });
             }
 
-            return { faces, width, height, dedupKey };
+            return { faces, unclusteredFaces, width, height, dedupKey };
         },
 
         // ── Remove Face Result ("Wrong person" -> h0xYQd) ────────────
@@ -1838,36 +1922,107 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
         // ── Overlay Rendering & Zoom/Pan Sync (Option A) ─────────────
         ensureOverlayElements: function () {
-            if (this._viewportEl && document.body.contains(this._viewportEl)) {
+            if (this._viewportEl && this._layerEl && this._framesLayerEl && this._labelsLayerEl && document.body.contains(this._viewportEl)) {
                 return;
             }
             const vp = document.createElement('div');
-            vp.className = 'gp-face-tags-viewport';
+            vp.className = 'gp-face-tags-viewport is-body-fallback';
             vp.setAttribute('data-gp-timtools', 'face-tags');
 
             const layer = document.createElement('div');
             layer.className = 'gp-face-tags-layer';
+
+            const framesLayer = document.createElement('div');
+            framesLayer.className = 'gp-ft-frames-layer';
+
+            const labelsLayer = document.createElement('div');
+            labelsLayer.className = 'gp-ft-labels-layer';
+
+            layer.appendChild(framesLayer);
+            layer.appendChild(labelsLayer);
             vp.appendChild(layer);
 
             document.body.appendChild(vp);
             this._viewportEl = vp;
             this._layerEl = layer;
+            this._framesLayerEl = framesLayer;
+            this._labelsLayerEl = labelsLayer;
+            this._mountMode = 'body';
+            this._renderedKey = '';
+            this._lastGeomKey = '';
         },
 
-        getEffectiveOverlayZIndex: function (activeImg) {
-            let maxZ = 0;
-            let el = activeImg;
-            while (el && el !== document.body && el !== document.documentElement) {
-                const z = parseInt(window.getComputedStyle(el).zIndex, 10);
-                if (Number.isFinite(z) && z > maxZ) {
-                    maxZ = z;
+        // Helper: check whether an element has a non-unit CSS transform scale (e.g. zoom layer during scale animation)
+        getElementScale: function (el) {
+            if (!el) return { sx: 1, sy: 1, isUnit: true };
+            const r = el.getBoundingClientRect();
+            const ow = el.offsetWidth;
+            const oh = el.offsetHeight;
+            if (ow > 0 && oh > 0 && r.width > 0 && r.height > 0) {
+                const sx = r.width / ow;
+                const sy = r.height / oh;
+                const isUnit = Math.abs(sx - 1) < 0.005 && Math.abs(sy - 1) < 0.005;
+                return { sx, sy, isUnit };
+            }
+            return { sx: 1, sy: 1, isUnit: true };
+        },
+
+        // Mount overlay inside Google Photos' viewer stacking context so top toolbar, 3-dot menu,
+        // Info panel, and zoom minimap always render above face tags — without ever mounting inside
+        // a scaled ancestor (which would double-scale boxes, borders, and label font sizes).
+        syncOverlayMount: function (activeImg, isZoomed) {
+            if (!this._viewportEl) return;
+
+            if (isZoomed) {
+                const vm = activeImg?.closest('div.VmkiKe') || document.querySelector('div.VmkiKe');
+                const lp = vm?.querySelector('div.LP85Mb');
+                const zoomInner = lp?.querySelector('div.NF1Dnd');
+                if (lp && zoomInner && this.getElementScale(lp).isUnit && this.getElementScale(zoomInner).isUnit) {
+                    const minimap = zoomInner.querySelector('div.XkWAb-pVNTue');
+                    if (this._mountMode !== 'zoom' || this._viewportEl.parentElement !== zoomInner) {
+                        this._viewportEl.classList.remove('is-body-fallback');
+                        if (minimap) {
+                            zoomInner.insertBefore(this._viewportEl, minimap);
+                        } else {
+                            zoomInner.appendChild(this._viewportEl);
+                        }
+                        this._mountMode = 'zoom';
+                        this._lastGeomKey = '';
+                    }
+                    this._viewportEl.style.zIndex = '1002';
+                    this._lastZIndex = '1002';
+                    return;
                 }
-                el = el.parentElement;
             }
-            if (maxZ >= 9999) {
-                return Math.min(2147483000, maxZ + 1);
+
+            // When Info panel is closed, Google removes .QtVoBc and leaves bare div.fzyONc.
+            // Never require .QtVoBc here, or overlay falls back to body z:449 behind c-wiz.Cv8Rjc (z:450)!
+            const viewerRoot = activeImg?.closest('div.fzyONc') || document.querySelector('div.fzyONc');
+            if (viewerRoot && this.getElementScale(viewerRoot).isUnit) {
+                const infoPanel = viewerRoot.querySelector('div.Q77Pt');
+                if (this._mountMode !== 'viewer' || this._viewportEl.parentElement !== viewerRoot) {
+                    this._viewportEl.classList.remove('is-body-fallback');
+                    if (infoPanel) {
+                        viewerRoot.insertBefore(this._viewportEl, infoPanel);
+                    } else {
+                        viewerRoot.appendChild(this._viewportEl);
+                    }
+                    this._mountMode = 'viewer';
+                    this._lastGeomKey = '';
+                }
+                this._viewportEl.style.zIndex = '10';
+                this._lastZIndex = '10';
+                return;
             }
-            return Math.max(maxZ + 1, 2000);
+
+            if (this._mountMode !== 'body' || this._viewportEl.parentElement !== document.body) {
+                this._viewportEl.classList.add('is-body-fallback');
+                document.body.appendChild(this._viewportEl);
+                this._mountMode = 'body';
+                this._lastGeomKey = '';
+            }
+            this._viewportEl.style.zIndex = '449';
+            this._lastZIndex = '449';
         },
 
         getStageClipRect: function (activeImg) {
@@ -1920,14 +2075,22 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         renderOverlay: function (forceRebuild = false) {
             this.ensureOverlayElements();
 
+            const includeUnclustered = Boolean(
+                this._settings.faceTagsColoringMode === 'status'
+                && this._settings.faceTagsShowUnclustered === true
+            );
+            const unclusteredList = (includeUnclustered && Array.isArray(this._currentUnclusteredFaces))
+                ? this._currentUnclusteredFaces
+                : [];
+            const clusteredList = Array.isArray(this._currentFaces) ? this._currentFaces : [];
+
             if (
                 this._settings.enableFaceTags === false
                 || !this._tagsVisible
                 || this._isSettling
                 || !this._currentPhotoKey
                 || this.isActiveItemVideo()
-                || !Array.isArray(this._currentFaces)
-                || this._currentFaces.length === 0
+                || (clusteredList.length === 0 && unclusteredList.length === 0)
             ) {
                 this.hideOverlay();
                 return;
@@ -1942,8 +2105,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const currentClusterId = extractCurrentSearchClusterId();
             const renderSignature = JSON.stringify({
                 photo: this._currentPhotoKey,
-                count: this._currentFaces.length,
-                hrefs: this._currentFaces.map(f => f.href || ''),
+                count: clusteredList.length,
+                unclusteredCount: unclusteredList.length,
+                hrefs: clusteredList.map(f => f.href || ''),
                 currentClusterId: currentClusterId || '',
                 s: {
                     clickable: this._settings.faceTagsClickableFaces,
@@ -1951,8 +2115,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     coloringMode: this._settings.faceTagsColoringMode,
                     singleColor: this._settings.faceTagsSingleColor,
                     namedColor: this._settings.faceTagsStatusNamedColor,
-                    unnamedColor: this._settings.faceTagsStatusUnnamedColor,
                     currentColor: this._settings.faceTagsStatusCurrentColor,
+                    unnamedColor: this._settings.faceTagsStatusUnnamedColor,
+                    showUnclustered: this._settings.faceTagsShowUnclustered,
+                    unclusteredColor: this._settings.faceTagsStatusUnclusteredColor,
                     personPalette: this._settings.faceTagsPersonPalette,
                     photoStartColor: this._settings.faceTagsPhotoStartColor,
                     frameStyle: this._settings.faceTagsFrameStyle,
@@ -1972,7 +2138,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             if (forceRebuild || renderSignature !== this._renderedKey) {
                 this._renderedKey = renderSignature;
-                this._layerEl.innerHTML = '';
+                this._framesLayerEl.innerHTML = '';
+                this._labelsLayerEl.innerHTML = '';
 
                 const imgRect = activeImg.getBoundingClientRect();
                 const clip = this.getStageClipRect(activeImg);
@@ -1980,7 +2147,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const pos = this._settings.faceTagsLabelPosition || 'top-center';
 
                 // Deterministic left-to-right ordering for per-photo unique coloring
-                const sortedFaces = [...this._currentFaces].sort((a, b) => {
+                const sortedFaces = [...clusteredList].sort((a, b) => {
                     const ax = Array.isArray(a.bbox) ? a.bbox[0] : 0;
                     const bx = Array.isArray(b.bbox) ? b.bbox[0] : 0;
                     if (Math.abs(ax - bx) > 0.005) return ax - bx;
@@ -1995,6 +2162,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         sortedFaces.length
                     )
                     : null;
+
+                // Render unclustered Tier 3 frames first (behind clustered frames, frame-only)
+                unclusteredList.forEach((face) => {
+                    const resolvedColor = resolveSettingColorHex(
+                        this._settings.faceTagsStatusUnclusteredColor,
+                        this._settings,
+                        '#9AA0A6'
+                    );
+                    const { box } = createFaceBoxElement(face, this._settings, {
+                        splitLayers: true,
+                        resolvedColor
+                    });
+                    this._framesLayerEl.appendChild(box);
+                });
 
                 sortedFaces.forEach((face, idx) => {
                     const boxTopScreen = imgRect.top + face.bbox[1] * imgRect.height;
@@ -2015,7 +2196,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         { isNamed: face.isNamed, isCurrentPerson, photoColors }
                     );
 
-                    const boxEl = createFaceBoxElement(face, this._settings, {
+                    const { box, labelAnchor } = createFaceBoxElement(face, this._settings, {
+                        splitLayers: true,
                         colorIndex: idx,
                         isFlipped,
                         isCurrentPerson,
@@ -2025,11 +2207,71 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                             this.handleRemoveFace(face.clusterId, face.name || '', removeBtn, null);
                         }
                     });
-                    this._layerEl.appendChild(boxEl);
+                    this._framesLayerEl.appendChild(box);
+                    this._labelsLayerEl.appendChild(labelAnchor);
                 });
             }
 
             this.positionOverlay();
+        },
+
+        // Returns bottom Y of the visible photo viewer top toolbar/gradient bar (div.QtDoYb.MJvped, 64px, z:200, pointer-events:auto even at opacity:0)
+        getTopToolbarSafeY: function (activeImg, clipTop) {
+            const viewerRoot = activeImg?.closest('div.fzyONc') || document.querySelector('div.fzyONc');
+            if (viewerRoot) {
+                const bars = viewerRoot.querySelectorAll('div.QtDoYb.MJvped');
+                for (const bar of bars) {
+                    const r = bar.getBoundingClientRect();
+                    if (r.width > 100 && r.height > 20 && r.bottom > clipTop) {
+                        return r.bottom;
+                    }
+                }
+            }
+            return clipTop + 64;
+        },
+
+        // Push/flip labels out from behind the 64px top toolbar (div.QtDoYb.MJvped) and bottom edge
+        adjustLabelsForSafeBounds: function (imgRect, clip, activeImg) {
+            if (!this._labelsLayerEl) return;
+            const pos = this._settings.faceTagsLabelPosition || 'top-center';
+            if (pos === 'none') return;
+
+            const topSafeY = this.getTopToolbarSafeY(activeImg, clip.top);
+            const estLabelHeight = (Number(this._settings.faceTagsLabelFontSize) || 13) + 14;
+            const anchors = this._labelsLayerEl.children;
+
+            for (let i = 0; i < anchors.length; i++) {
+                const anchor = anchors[i];
+                const label = anchor.querySelector('.gp-ft-label');
+                if (!label) continue;
+
+                const by1 = parseFloat(anchor.style.top || '0') / 100;
+                const bh = parseFloat(anchor.style.height || '0') / 100;
+                const boxTopScreen = imgRect.top + by1 * imgRect.height;
+                const boxBottomScreen = boxTopScreen + bh * imgRect.height;
+
+                // Clear any previous inline clamp override
+                label.style.removeProperty('top');
+                label.style.removeProperty('bottom');
+
+                let shouldFlip = false;
+                if (pos.startsWith('top-') && (boxTopScreen - topSafeY) < estLabelHeight) {
+                    shouldFlip = true;
+                } else if (pos.startsWith('bottom-') && (clip.bottom - boxBottomScreen) < estLabelHeight) {
+                    shouldFlip = true;
+                }
+                label.classList.toggle('is-flipped', shouldFlip);
+
+                // If a flipped top-* label still sits inside the 64px top toolbar hit zone, push it just below topSafeY
+                if (pos.startsWith('top-') && shouldFlip) {
+                    const labelTopScreen = boxTopScreen + 4;
+                    if (labelTopScreen < topSafeY + 4) {
+                        const offsetInsideBox = Math.round(topSafeY + 4 - boxTopScreen);
+                        label.style.top = `${offsetInsideBox}px`;
+                        label.style.bottom = 'auto';
+                    }
+                }
+            }
         },
 
         getActiveZoomPlaneRect: function (baseImg) {
@@ -2039,32 +2281,42 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const baseRect = baseImg.getBoundingClientRect();
             if (baseRect.width <= 0 || baseRect.height <= 0) return null;
 
-            // Google Photos deep-zoom tiled pyramid: largest visible img.XkWAb-Iak2Lc inside div.VmkiKe
-            // (Lives inside an aria-hidden="true" layer; minimap is ~266x266 so skip <= 320px.)
-            // Pyramid element is square (width ~= height) and photo is anchored at top-left (bestRect.left, bestRect.top).
+            // Primary exact source of truth: Google Photos' deep-zoom stage wrapper (div.LP85Mb > div.NF1Dnd > div.XkWAb-GfpNfc).
+            // Unlike img.XkWAb-Iak2Lc (which is the power-of-two square-padded z0 tile, e.g. 1826x1826 for 1797x1348),
+            // div.XkWAb-GfpNfc matches the EXACT transformed photo bounds and aspect ratio at all zoom/pan levels.
+            const zoomPlanes = vm.querySelectorAll('div.LP85Mb > div.NF1Dnd > div.XkWAb-GfpNfc');
+            for (const plane of zoomPlanes) {
+                if (plane.closest('.XkWAb-pVNTue')) continue;
+                const lp = plane.closest('div.LP85Mb');
+                if (lp) {
+                    const lpCs = window.getComputedStyle(lp);
+                    if (lpCs.display === 'none' || lpCs.visibility === 'hidden' || Number(lpCs.opacity) === 0) continue;
+                }
+                const cs = window.getComputedStyle(plane);
+                if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
+                const r = plane.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) continue;
+                if (r.width > baseRect.width * 1.03 || r.height > baseRect.height * 1.03) {
+                    return { left: r.left, top: r.top, width: r.width, height: r.height };
+                }
+            }
+
+            // Fallback: check img.XkWAb-Iak2Lc only when GfpNfc is not yet mounted during zoom-in transition
+            const srcW = (this._sourceDimensions && this._sourceDimensions.width) || baseRect.width;
+            const srcH = (this._sourceDimensions && this._sourceDimensions.height) || baseRect.height;
+            if (srcW <= 0 || srcH <= 0) return null;
+            const photoRatio = srcW / srcH;
+
             const pyramids = vm.querySelectorAll('img.XkWAb-Iak2Lc');
             let bestRect = null;
             let bestArea = 0;
 
             for (const el of pyramids) {
+                if (el.closest('.XkWAb-pVNTue')) continue;
                 const r = el.getBoundingClientRect();
                 if (r.width <= 320 && r.height <= 320) continue;
-
                 const cs = window.getComputedStyle(el);
                 if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) continue;
-
-                // Ensure immediate tile container isn't hidden/faded out
-                const p = el.parentElement;
-                if (p) {
-                    const pcs = window.getComputedStyle(p);
-                    if (pcs.display === 'none' || pcs.visibility === 'hidden' || Number(pcs.opacity) === 0) continue;
-                    const pp = p.parentElement;
-                    if (pp && pp !== vm) {
-                        const ppcs = window.getComputedStyle(pp);
-                        if (ppcs.display === 'none' || ppcs.visibility === 'hidden' || Number(ppcs.opacity) === 0) continue;
-                    }
-                }
-
                 const area = r.width * r.height;
                 if (area > bestArea) {
                     bestArea = area;
@@ -2073,45 +2325,31 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
 
             if (!bestRect) return null;
+            if (bestRect.width <= baseRect.width * 1.03 && bestRect.height <= baseRect.height * 1.03) return null;
 
-            // Only switch to zoom plane when actually zoomed larger than the base photo
-            const isZoomed = bestRect.width > baseRect.width * 1.03 || bestRect.height > baseRect.height * 1.03;
-            if (!isZoomed) return null;
-
-            // Derive EXIF-oriented aspect ratio from fDcn4b (fallback to baseImg rect)
-            const srcW = (this._sourceDimensions && this._sourceDimensions.width) || baseRect.width;
-            const srcH = (this._sourceDimensions && this._sourceDimensions.height) || baseRect.height;
-            if (srcW <= 0 || srcH <= 0) return null;
-            const photoRatio = srcW / srcH;
-
-            let virtualW;
-            let virtualH;
-            if (photoRatio >= 1) {
-                virtualW = bestRect.width;
-                virtualH = bestRect.width / photoRatio;
-            } else {
-                virtualH = bestRect.height;
-                virtualW = bestRect.height * photoRatio;
+            const rectRatio = bestRect.width / bestRect.height;
+            if (Math.abs(rectRatio - photoRatio) < 0.06) {
+                return { left: bestRect.left, top: bestRect.top, width: bestRect.width, height: bestRect.height };
             }
-
-            return {
-                left: bestRect.left,
-                top: bestRect.top,
-                width: virtualW,
-                height: virtualH
-            };
+            return null;
         },
 
         positionOverlay: function () {
             if (!this._viewportEl || !this._layerEl) return;
+            const hasClustered = Array.isArray(this._currentFaces) && this._currentFaces.length > 0;
+            const hasUnclustered = Boolean(
+                this._settings.faceTagsColoringMode === 'status'
+                && this._settings.faceTagsShowUnclustered === true
+                && Array.isArray(this._currentUnclusteredFaces)
+                && this._currentUnclusteredFaces.length > 0
+            );
             if (
                 this._settings.enableFaceTags === false
                 || !this._tagsVisible
                 || this._isSettling
                 || !this._currentPhotoKey
                 || this.isActiveItemVideo()
-                || !Array.isArray(this._currentFaces)
-                || this._currentFaces.length === 0
+                || (!hasClustered && !hasUnclustered)
             ) {
                 this.hideOverlay();
                 return;
@@ -2124,6 +2362,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
 
             const zoomRect = this.getActiveZoomPlaneRect(activeImg);
+            this.syncOverlayMount(activeImg, Boolean(zoomRect));
             const imgRect = zoomRect || activeImg.getBoundingClientRect();
             if (imgRect.width <= 0 || imgRect.height <= 0) {
                 this.hideOverlay();
@@ -2140,27 +2379,42 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 return;
             }
 
-            const imgL = Math.round((imgRect.left - clip.left) * 10) / 10;
-            const imgT = Math.round((imgRect.top - clip.top) * 10) / 10;
-            const imgW = Math.round(imgRect.width * 10) / 10;
-            const imgH = Math.round(imgRect.height * 10) / 10;
+            let vpL = clipL;
+            let vpT = clipT;
+            let vpW = clipW;
+            let vpH = clipH;
+            let sx = 1;
+            let sy = 1;
+            if (this._mountMode !== 'body') {
+                const offsetParent = this._viewportEl.offsetParent;
+                if (offsetParent) {
+                    const pRect = offsetParent.getBoundingClientRect();
+                    const scale = this.getElementScale(offsetParent);
+                    sx = scale.sx || 1;
+                    sy = scale.sy || 1;
+                    vpL = Math.round(((clip.left - pRect.left) / sx) * 10) / 10;
+                    vpT = Math.round(((clip.top - pRect.top) / sy) * 10) / 10;
+                    vpW = Math.round((clipW / sx) * 10) / 10;
+                    vpH = Math.round((clipH / sy) * 10) / 10;
+                }
+            }
 
-            const zIdx = String(this.getEffectiveOverlayZIndex(activeImg));
-            const geomKey = `${clipL},${clipT},${clipW},${clipH}|${imgL},${imgT},${imgW},${imgH}|${zIdx}`;
+            const imgL = Math.round(((imgRect.left - clip.left) / sx) * 10) / 10;
+            const imgT = Math.round(((imgRect.top - clip.top) / sy) * 10) / 10;
+            const imgW = Math.round((imgRect.width / sx) * 10) / 10;
+            const imgH = Math.round((imgRect.height / sy) * 10) / 10;
+
+            const geomKey = `${this._mountMode}|${vpL},${vpT},${vpW},${vpH}|${imgL},${imgT},${imgW},${imgH}|${this._lastZIndex}`;
             if (geomKey === this._lastGeomKey) {
                 return;
             }
             this._lastGeomKey = geomKey;
 
             this._viewportEl.style.display = 'block';
-            if (this._lastZIndex !== zIdx) {
-                this._lastZIndex = zIdx;
-                this._viewportEl.style.zIndex = zIdx;
-            }
-            this._viewportEl.style.left = `${clipL}px`;
-            this._viewportEl.style.top = `${clipT}px`;
-            this._viewportEl.style.width = `${clipW}px`;
-            this._viewportEl.style.height = `${clipH}px`;
+            this._viewportEl.style.left = `${vpL}px`;
+            this._viewportEl.style.top = `${vpT}px`;
+            this._viewportEl.style.width = `${vpW}px`;
+            this._viewportEl.style.height = `${vpH}px`;
 
             this._layerEl.style.left = `${imgL}px`;
             this._layerEl.style.top = `${imgT}px`;
@@ -2169,27 +2423,34 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             // Keep crosshair circle pixel-round (diameter = longer bbox side) and label clear of outer ticks
             if (this._settings.faceTagsFrameStyle === 'crosshair') {
-                const boxes = this._layerEl.children;
-                for (let i = 0; i < boxes.length; i++) {
-                    const boxEl = boxes[i];
-                    const bw = parseFloat(boxEl.dataset.bw || '0') * imgW;
-                    const bh = parseFloat(boxEl.dataset.bh || '0') * imgH;
-                    if (bw > 0 && bh > 0) {
-                        const diameter = Math.max(bw, bh);
-                        const svgSize = diameter * 1.5;
-                        const outerHalfY = diameter * (2 / 3);
-                        const gapExtraY = Math.max(0, outerHalfY - bh * 0.5);
-                        boxEl.style.setProperty('--ft-crosshair-size', `${Math.round(svgSize * 10) / 10}px`);
-                        boxEl.style.setProperty('--ft-crosshair-gap-y', `${Math.round(gapExtraY * 10) / 10}px`);
+                const syncCrosshairVars = (container) => {
+                    if (!container) return;
+                    const items = container.children;
+                    for (let i = 0; i < items.length; i++) {
+                        const el = items[i];
+                        const bw = parseFloat(el.dataset.bw || '0') * imgW;
+                        const bh = parseFloat(el.dataset.bh || '0') * imgH;
+                        if (bw > 0 && bh > 0) {
+                            const diameter = Math.max(bw, bh);
+                            const svgSize = diameter * 1.5;
+                            const outerHalfY = diameter * (2 / 3);
+                            const gapExtraY = Math.max(0, outerHalfY - bh * 0.5);
+                            el.style.setProperty('--ft-crosshair-size', `${Math.round(svgSize * 10) / 10}px`);
+                            el.style.setProperty('--ft-crosshair-gap-y', `${Math.round(gapExtraY * 10) / 10}px`);
+                        }
                     }
-                }
+                };
+                syncCrosshairVars(this._framesLayerEl);
+                syncCrosshairVars(this._labelsLayerEl);
             }
 
             if (!this._layerEl.classList.contains('is-ready')) {
                 this._layerEl.classList.add('is-ready');
             }
 
-            logger.log(`Overlay positioned: clip=[${clipL},${clipT},${clipW}x${clipH}] img=[${imgL},${imgT},${imgW}x${imgH}] z=${zIdx} boxes=${this._layerEl.children.length}`);
+            this.adjustLabelsForSafeBounds(imgRect, clip, activeImg);
+
+            logger.log(`Overlay positioned: mount=${this._mountMode} vp=[${vpL},${vpT},${clipW}x${clipH}] img=[${imgL},${imgT},${imgW}x${imgH}] z=${this._lastZIndex} boxes=${this._framesLayerEl.children.length}`);
         },
 
         scheduleSyncBurst: function (durationMs = 200, forceRescan = false) {

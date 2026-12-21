@@ -67,13 +67,16 @@ const faceTagsPersonPalette = document.getElementById('faceTagsPersonPalette');
 const faceTagsPhotoStartColorBlock = document.getElementById('faceTagsPhotoStartColorBlock');
 const faceTagsContrastWarning = document.getElementById('faceTagsContrastWarning');
 const faceTagsContrastWarningText = document.getElementById('faceTagsContrastWarningText');
+const faceTagsShowUnclustered = document.getElementById('faceTagsShowUnclustered');
+const faceTagsStatusUnclusteredControls = document.getElementById('faceTagsStatusUnclusteredControls');
 
 // Reusable color control descriptors (value can be 'accent' or '#RRGGBB')
 const faceTagsColorState = {
     single: 'accent',
     statusNamed: 'accent',
-    statusUnnamed: '#FF5252',
     statusCurrent: '#FFD600',
+    statusUnnamed: '#FF5252',
+    statusUnclustered: '#9AA0A6',
     photoStart: '#FF5252'
 };
 
@@ -90,17 +93,23 @@ const faceTagsColorControls = {
         presets: document.querySelector('.ft-color-presets[data-target="statusNamed"]'),
         fallback: '#A8C7FA'
     },
+    statusCurrent: {
+        picker: document.getElementById('faceTagsStatusCurrentPicker'),
+        hex: document.getElementById('faceTagsStatusCurrentHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="statusCurrent"]'),
+        fallback: '#FFD600'
+    },
     statusUnnamed: {
         picker: document.getElementById('faceTagsStatusUnnamedPicker'),
         hex: document.getElementById('faceTagsStatusUnnamedHex'),
         presets: document.querySelector('.ft-color-presets[data-target="statusUnnamed"]'),
         fallback: '#FF5252'
     },
-    statusCurrent: {
-        picker: document.getElementById('faceTagsStatusCurrentPicker'),
-        hex: document.getElementById('faceTagsStatusCurrentHex'),
-        presets: document.querySelector('.ft-color-presets[data-target="statusCurrent"]'),
-        fallback: '#FFD600'
+    statusUnclustered: {
+        picker: document.getElementById('faceTagsStatusUnclusteredPicker'),
+        hex: document.getElementById('faceTagsStatusUnclusteredHex'),
+        presets: document.querySelector('.ft-color-presets[data-target="statusUnclustered"]'),
+        fallback: '#9AA0A6'
     },
     photoStart: {
         picker: document.getElementById('faceTagsPhotoStartPicker'),
@@ -178,6 +187,7 @@ const checkableInputs = [
     faceTagsShowRemoveInToolbar,
     faceTagsRemoveConfirm,
     faceTagsColoringMode,
+    faceTagsShowUnclustered,
     faceTagsPersonPalette,
     faceTagsFrameStyle,
     faceTagsLabelPosition,
@@ -294,6 +304,12 @@ function syncFaceTagsColorControlsUI() {
         }
     });
 
+    // Dim Unclustered color picker when its toggle checkbox is OFF
+    const showUnclustered = Boolean(faceTagsShowUnclustered && faceTagsShowUnclustered.checked);
+    if (faceTagsStatusUnclusteredControls) {
+        faceTagsStatusUnclusteredControls.classList.toggle('is-disabled', !showUnclustered);
+    }
+
     // Update distinctness warning for Mode 2 (By status)
     if (faceTagsContrastWarning && faceTagsContrastWarningText && window.TimTools?.Modules?.FaceTags?.getColorDeltaE) {
         const mode = faceTagsColoringMode ? faceTagsColoringMode.value : 'single';
@@ -305,9 +321,12 @@ function syncFaceTagsColorControlsUI() {
         const resolveHex = (k, fb) => (faceTagsColorState[k] === 'accent' ? accentHex : (faceTagsColorState[k] || fb));
         const entries = [
             { name: 'Named', hex: resolveHex('statusNamed', accentHex) },
-            { name: 'Unnamed', hex: resolveHex('statusUnnamed', '#FF5252') },
-            { name: 'Current', hex: resolveHex('statusCurrent', '#FFD600') }
+            { name: 'Current', hex: resolveHex('statusCurrent', '#FFD600') },
+            { name: 'Unnamed', hex: resolveHex('statusUnnamed', '#FF5252') }
         ];
+        if (showUnclustered) {
+            entries.push({ name: 'Unclustered', hex: resolveHex('statusUnclustered', '#9AA0A6') });
+        }
         const closePairs = [];
         for (let i = 0; i < entries.length; i++) {
             for (let j = i + 1; j < entries.length; j++) {
@@ -448,9 +467,11 @@ function restoreOptions() {
 
         faceTagsColorState.single = items.faceTagsSingleColor || 'accent';
         faceTagsColorState.statusNamed = items.faceTagsStatusNamedColor || 'accent';
-        faceTagsColorState.statusUnnamed = items.faceTagsStatusUnnamedColor || '#FF5252';
         faceTagsColorState.statusCurrent = items.faceTagsStatusCurrentColor || '#FFD600';
+        faceTagsColorState.statusUnnamed = items.faceTagsStatusUnnamedColor || '#FF5252';
+        faceTagsColorState.statusUnclustered = items.faceTagsStatusUnclusteredColor || '#9AA0A6';
         faceTagsColorState.photoStart = items.faceTagsPhotoStartColor || '#FF5252';
+        if (faceTagsShowUnclustered) faceTagsShowUnclustered.checked = items.faceTagsShowUnclustered === true;
 
         if (faceTagsFrameStyle) faceTagsFrameStyle.value = items.faceTagsFrameStyle || 'corners';
         const ftWidth = items.faceTagsFrameWidth !== undefined ? Number(items.faceTagsFrameWidth) : 2;
@@ -616,8 +637,10 @@ function getFaceTagsPreviewSettings() {
         faceTagsColoringMode: faceTagsColoringMode ? faceTagsColoringMode.value : 'single',
         faceTagsSingleColor: faceTagsColorState.single || 'accent',
         faceTagsStatusNamedColor: faceTagsColorState.statusNamed || 'accent',
-        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
         faceTagsStatusCurrentColor: faceTagsColorState.statusCurrent || '#FFD600',
+        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
+        faceTagsShowUnclustered: faceTagsShowUnclustered ? faceTagsShowUnclustered.checked : false,
+        faceTagsStatusUnclusteredColor: faceTagsColorState.statusUnclustered || '#9AA0A6',
         faceTagsPersonPalette: faceTagsPersonPalette ? faceTagsPersonPalette.value : 'all',
         faceTagsPhotoStartColor: faceTagsColorState.photoStart || '#FF5252',
         faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',
@@ -1042,9 +1065,12 @@ function updateFaceTagsPreview() {
             faceTagsPreviewPalette.style.display = 'flex';
             const items = [
                 { label: 'Named', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusNamedColor, previewSettings, getOptionsActiveAccentHex()) },
-                { label: 'Unnamed', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusUnnamedColor, previewSettings, '#FF5252') },
-                { label: 'Current', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusCurrentColor, previewSettings, '#FFD600') }
+                { label: 'Current', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusCurrentColor, previewSettings, '#FFD600') },
+                { label: 'Unnamed', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusUnnamedColor, previewSettings, '#FF5252') }
             ];
+            if (previewSettings.faceTagsShowUnclustered) {
+                items.push({ label: 'Unclustered', hex: ft.resolveSettingColorHex(previewSettings.faceTagsStatusUnclusteredColor, previewSettings, '#9AA0A6') });
+            }
             items.forEach(({ label, hex }) => {
                 const wrap = document.createElement('span');
                 wrap.className = 'ft-palette-status-item';
@@ -1119,8 +1145,10 @@ function saveOptions() {
         faceTagsColoringMode: faceTagsColoringMode ? faceTagsColoringMode.value : 'single',
         faceTagsSingleColor: faceTagsColorState.single || 'accent',
         faceTagsStatusNamedColor: faceTagsColorState.statusNamed || 'accent',
-        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
         faceTagsStatusCurrentColor: faceTagsColorState.statusCurrent || '#FFD600',
+        faceTagsStatusUnnamedColor: faceTagsColorState.statusUnnamed || '#FF5252',
+        faceTagsShowUnclustered: faceTagsShowUnclustered ? faceTagsShowUnclustered.checked : false,
+        faceTagsStatusUnclusteredColor: faceTagsColorState.statusUnclustered || '#9AA0A6',
         faceTagsPersonPalette: faceTagsPersonPalette ? faceTagsPersonPalette.value : 'all',
         faceTagsPhotoStartColor: faceTagsColorState.photoStart || '#FF5252',
         faceTagsFrameStyle: faceTagsFrameStyle ? faceTagsFrameStyle.value : 'corners',

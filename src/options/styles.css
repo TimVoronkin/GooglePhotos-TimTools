@@ -885,6 +885,15 @@ h1 {
     pointer-events: none;
 }
 
+.ft-inline-status-toggle {
+    margin-bottom: 2px;
+}
+
+.ft-color-picker-wrap.is-disabled {
+    opacity: 0.42;
+    pointer-events: none;
+}
+
 .ft-status-colors-group {
     display: flex;
     flex-direction: column;

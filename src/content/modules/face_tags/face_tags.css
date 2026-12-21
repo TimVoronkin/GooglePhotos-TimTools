@@ -47,16 +47,23 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     color: var(--gp-active-accent, #0B57D0) !important;
 }
 
-/* Clipped viewport stage covering only the photo viewer area */
+/* Clipped viewport stage covering only the photo viewer area.
+   Mounted inside div.fzyONc.QtVoBc (or zoom div.NF1Dnd before minimap) so Google Photos'
+   top toolbar, 3-dot menu, Info panel, and zoom minimap always render ABOVE face tags. */
 .gp-face-tags-viewport {
-    position: fixed;
+    position: absolute;
     top: 0;
     left: 0;
     width: 0;
     height: 0;
     overflow: hidden;
     pointer-events: none;
-    z-index: 2000;
+    z-index: 10;
+}
+
+.gp-face-tags-viewport.is-body-fallback {
+    position: fixed;
+    z-index: 449;
 }
 
 /* Layer aligned exactly to active img.BiCYpc getBoundingClientRect() */
@@ -75,8 +82,25 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     opacity: 1;
 }
 
-/* Individual face bounding box */
-.gp-face-box {
+/* Separate sublayers guarantee ALL labels render above ALL frames */
+.gp-ft-frames-layer,
+.gp-ft-labels-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.gp-ft-frames-layer {
+    z-index: 1;
+}
+
+.gp-ft-labels-layer {
+    z-index: 2;
+}
+
+/* Individual face bounding box (and label anchor sharing exact bbox coordinates) */
+.gp-face-box,
+.gp-ft-label-anchor {
     position: absolute;
     box-sizing: border-box;
     pointer-events: none;
@@ -85,6 +109,13 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     --ft-font-size: 13px;
     --ft-contrast-text: #000000;
     --ft-label-gap: 6px;
+}
+
+/* Bring hovered or focused tag above all sibling tags */
+.gp-ft-label-anchor:hover,
+.gp-ft-label-anchor.is-hovered,
+.gp-ft-label-anchor:focus-within {
+    z-index: 100;
 }
 
 .gp-face-box.is-clickable {
@@ -105,7 +136,8 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     transition: box-shadow 0.15s ease, opacity 0.15s ease;
 }
 
-.gp-face-box.is-clickable:hover .gp-ft-frame {
+.gp-face-box.is-clickable:hover .gp-ft-frame,
+.gp-face-box.is-clickable.is-hovered .gp-ft-frame {
     filter: brightness(1.12);
 }
 
@@ -224,10 +256,35 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
     letter-spacing: 0.1px;
     white-space: nowrap;
     max-width: max(140px, 210%);
-    overflow: hidden;
+    overflow: visible;
     user-select: none;
     pointer-events: none;
     box-sizing: border-box;
+}
+
+/* Invisible hover bridge spanning the gap between face frame and tag label */
+.gp-ft-label.is-remove-hover-only::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: calc(var(--ft-label-gap) + var(--ft-crosshair-gap-y, 0px) + 6px);
+    background: transparent;
+    pointer-events: auto;
+}
+
+.gp-ft-label.is-remove-hover-only.pos-top-left::before,
+.gp-ft-label.is-remove-hover-only.pos-top-center::before {
+    top: 100%;
+}
+
+.gp-ft-label.is-remove-hover-only.pos-bottom-left::before,
+.gp-ft-label.is-remove-hover-only.pos-bottom-center::before {
+    bottom: 100%;
+}
+
+.gp-ft-label.is-remove-hover-only.is-flipped::before {
+    display: none;
 }
 
 .gp-ft-label-text {
@@ -305,6 +362,7 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 }
 
 .gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-remove-hover-only,
+.gp-ft-label-anchor.is-hovered .gp-ft-label.is-remove-hover-only,
 .gp-ft-label.is-remove-hover-only:hover,
 .gp-ft-label.is-remove-hover-only:focus-within,
 .gp-ft-label.is-remove-hover-only:has(.gp-ft-label-remove-btn.is-loading) {
@@ -312,6 +370,7 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 }
 
 .gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn,
+.gp-ft-label-anchor.is-hovered .gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn,
 .gp-ft-label.is-remove-hover-only:hover .gp-ft-label-remove-btn,
 .gp-ft-label.is-remove-hover-only:focus-within .gp-ft-label-remove-btn,
 .gp-ft-label.is-remove-hover-only .gp-ft-label-remove-btn.is-loading {
@@ -360,6 +419,7 @@ html.gp-timtools-theme-light .gp-face-tags-toggle {
 }
 
 .gp-face-box.is-remove-hover-only:hover .gp-ft-label.is-icon-only.is-remove-hover-only,
+.gp-ft-label-anchor.is-hovered .gp-ft-label.is-icon-only.is-remove-hover-only,
 .gp-ft-label.is-icon-only.is-remove-hover-only:hover,
 .gp-ft-label.is-icon-only.is-remove-hover-only:focus-within,
 .gp-ft-label.is-icon-only.is-remove-hover-only:has(.gp-ft-label-remove-btn.is-loading) {
@@ -421,7 +481,8 @@ html.gp-timtools-theme-light .gp-ft-toolbar-remove-btn:hover {
     animation: gpFtSpin 0.75s linear infinite;
 }
 
-.gp-face-box.is-clickable .gp-ft-label {
+.gp-face-box.is-clickable .gp-ft-label,
+.gp-ft-label-anchor.is-clickable .gp-ft-label {
     pointer-events: auto;
     cursor: pointer;
 }
@@ -506,20 +567,30 @@ html.gp-timtools-theme-light .gp-ft-toolbar-remove-btn:hover {
 }
 
 .gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark,
-.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark-colored {
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-pill-dark-colored,
+.gp-ft-label-anchor.is-clickable:hover .gp-ft-label.bg-pill-dark,
+.gp-ft-label-anchor.is-clickable:hover .gp-ft-label.bg-pill-dark-colored,
+.gp-ft-label-anchor.is-clickable.is-hovered .gp-ft-label.bg-pill-dark,
+.gp-ft-label-anchor.is-clickable.is-hovered .gp-ft-label.bg-pill-dark-colored {
     background: rgba(20, 21, 24, 0.94);
 }
 
-.gp-face-box.is-clickable:hover .gp-ft-label.bg-solid-match {
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-solid-match,
+.gp-ft-label-anchor.is-clickable:hover .gp-ft-label.bg-solid-match,
+.gp-ft-label-anchor.is-clickable.is-hovered .gp-ft-label.bg-solid-match {
     filter: brightness(1.08);
 }
 
-.gp-face-box.is-clickable:hover .gp-ft-label.bg-none {
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-none,
+.gp-ft-label-anchor.is-clickable:hover .gp-ft-label.bg-none,
+.gp-ft-label-anchor.is-clickable.is-hovered .gp-ft-label.bg-none {
     text-decoration: underline;
 }
 
 /* Keep icon crisp without underline on tag text hover */
-.gp-face-box.is-clickable:hover .gp-ft-label.bg-none .gp-ft-label-remove-btn {
+.gp-face-box.is-clickable:hover .gp-ft-label.bg-none .gp-ft-label-remove-btn,
+.gp-ft-label-anchor.is-clickable:hover .gp-ft-label.bg-none .gp-ft-label-remove-btn,
+.gp-ft-label-anchor.is-clickable.is-hovered .gp-ft-label.bg-none .gp-ft-label-remove-btn {
     text-decoration: none;
 }
 

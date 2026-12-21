@@ -275,7 +275,7 @@
                                 </div>
                             </div>
 
-                            <!-- Mode 2: By status (3 colors + distinctness warning) -->
+                            <!-- Mode 2: By status (4 colors + distinctness warning) -->
                             <div class="ft-status-colors-group" id="faceTagsStatusColorsBlock" style="display: none;">
                                 <div class="ft-setting-row ft-color-control-block">
                                     <span class="ft-setting-label">Named</span>
@@ -287,6 +287,21 @@
                                         <div class="ft-color-presets" data-target="statusNamed">
                                             <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
                                             <button type="button" class="ft-preset-chip" data-value="#FFFFFF"><span class="ft-preset-dot" style="background:#FFFFFF"></span>White</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ft-setting-row ft-color-control-block">
+                                    <span class="ft-setting-label">Current</span>
+                                    <div class="ft-color-picker-wrap">
+                                        <div class="color-input-group">
+                                            <input type="color" id="faceTagsStatusCurrentPicker" class="color-preview-btn">
+                                            <input type="text" id="faceTagsStatusCurrentHex" class="color-hex-input" maxlength="7" placeholder="#FFD600">
+                                        </div>
+                                        <div class="ft-color-presets" data-target="statusCurrent">
+                                            <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#42A5F5"><span class="ft-preset-dot" style="background:#42A5F5"></span>Blue</button>
                                             <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
                                         </div>
                                     </div>
@@ -307,17 +322,21 @@
                                     </div>
                                 </div>
 
-                                <div class="ft-setting-row ft-color-control-block">
-                                    <span class="ft-setting-label">Current</span>
-                                    <div class="ft-color-picker-wrap">
+                                <div class="ft-setting-row ft-color-control-block" id="faceTagsStatusUnclusteredBlock">
+                                    <label class="custom-checkbox ft-inline-status-toggle">
+                                        <input type="checkbox" id="faceTagsShowUnclustered">
+                                        <span class="checkbox-box"></span>
+                                        <span class="checkbox-text ft-setting-label">Unclustered (frame only)</span>
+                                    </label>
+                                    <div class="ft-color-picker-wrap" id="faceTagsStatusUnclusteredControls">
                                         <div class="color-input-group">
-                                            <input type="color" id="faceTagsStatusCurrentPicker" class="color-preview-btn">
-                                            <input type="text" id="faceTagsStatusCurrentHex" class="color-hex-input" maxlength="7" placeholder="#FFD600">
+                                            <input type="color" id="faceTagsStatusUnclusteredPicker" class="color-preview-btn">
+                                            <input type="text" id="faceTagsStatusUnclusteredHex" class="color-hex-input" maxlength="7" placeholder="#9AA0A6">
                                         </div>
-                                        <div class="ft-color-presets" data-target="statusCurrent">
-                                            <button type="button" class="ft-preset-chip" data-value="accent"><span class="ft-preset-dot"></span>Accent</button>
-                                            <button type="button" class="ft-preset-chip" data-value="#42A5F5"><span class="ft-preset-dot" style="background:#42A5F5"></span>Blue</button>
-                                            <button type="button" class="ft-preset-chip" data-value="#FFD600"><span class="ft-preset-dot" style="background:#FFD600"></span>Yellow</button>
+                                        <div class="ft-color-presets" data-target="statusUnclustered">
+                                            <button type="button" class="ft-preset-chip" data-value="#000000"><span class="ft-preset-dot" style="background:#000000"></span>Black</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#9AA0A6"><span class="ft-preset-dot" style="background:#9AA0A6"></span>Gray</button>
+                                            <button type="button" class="ft-preset-chip" data-value="#FF5252"><span class="ft-preset-dot" style="background:#FF5252"></span>Red</button>
                                         </div>
                                     </div>
                                 </div>
