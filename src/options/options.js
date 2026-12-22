@@ -34,6 +34,7 @@ const enableDragInTime = document.getElementById('enableDragInTime');
 const enableSmartArchiving = document.getElementById('enableSmartArchiving');
 const enableKmlExport = document.getElementById('enableKmlExport');
 const enableFaceTags = document.getElementById('enableFaceTags');
+const enableFaceCropper = document.getElementById('enableFaceCropper');
 const enableDateSearch = document.getElementById('enableDateSearch');
 const enableUpButton = document.getElementById('enableUpButton');
 const enableDeleteShortcut = document.getElementById('enableDeleteShortcut');
@@ -166,6 +167,7 @@ const cards = {
     smartArchiving: { toggle: enableSmartArchiving, card: document.getElementById('card-smartArchiving') },
     kmlExport: { toggle: enableKmlExport, card: document.getElementById('card-kmlExport') },
     faceTags: { toggle: enableFaceTags, card: document.getElementById('card-faceTags') },
+    faceCropper: { toggle: enableFaceCropper, card: document.getElementById('card-faceCropper') },
     dateSearch: { toggle: enableDateSearch, card: document.getElementById('card-dateSearch') },
     upButton: { toggle: enableUpButton, card: document.getElementById('card-upButton') },
     deleteShortcut: { toggle: enableDeleteShortcut, card: document.getElementById('card-deleteShortcut') },
@@ -179,6 +181,7 @@ const checkableInputs = [
     enableSmartArchiving,
     enableKmlExport,
     enableFaceTags,
+    enableFaceCropper,
     faceTagsClickableFaces,
     faceTagsOpenInNewTab,
     faceTagsShowRemoveOnTag,
@@ -460,6 +463,7 @@ function restoreOptions() {
         if (enableSmartArchiving) enableSmartArchiving.checked = items.enableSmartArchiving !== false;
         if (enableKmlExport) enableKmlExport.checked = items.enableKmlExport !== false;
         if (enableFaceTags) enableFaceTags.checked = items.enableFaceTags !== false;
+        if (enableFaceCropper) enableFaceCropper.checked = items.enableFaceCropper !== false;
         if (faceTagsClickableFaces) faceTagsClickableFaces.checked = items.faceTagsClickableFaces !== false;
         if (faceTagsOpenInNewTab) faceTagsOpenInNewTab.checked = items.faceTagsOpenInNewTab === true;
         if (faceTagsColoringMode) faceTagsColoringMode.value = items.faceTagsColoringMode || 'single';
@@ -1162,6 +1166,7 @@ function saveOptions() {
         faceTagsShowRemoveInInfo: faceTagsShowRemoveInInfo ? faceTagsShowRemoveInInfo.checked : false,
         faceTagsShowRemoveInToolbar: faceTagsShowRemoveInToolbar ? faceTagsShowRemoveInToolbar.checked : false,
         faceTagsRemoveConfirm: faceTagsRemoveConfirm ? faceTagsRemoveConfirm.checked : true,
+        enableFaceCropper: enableFaceCropper ? enableFaceCropper.checked : true,
         enableDateSearch: enableDateSearch ? enableDateSearch.checked : true,
         enableUpButton: enableUpButton ? enableUpButton.checked : true,
         enableDeleteShortcut: enableDeleteShortcut ? enableDeleteShortcut.checked : true,

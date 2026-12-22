@@ -126,6 +126,15 @@ window.TimTools = window.TimTools || {};
                 logger.error('Face Tags module missing!');
             }
         }
+
+        if (settings.enableFaceCropper) {
+            if (Modules.FaceCropper) {
+                Modules.FaceCropper.init();
+                logger.log('Face Cropper module loaded.');
+            } else {
+                logger.error('Face Cropper module missing!');
+            }
+        }
     }
 
     function hexToRgba(hex, alpha) {
@@ -196,6 +205,9 @@ window.TimTools = window.TimTools || {};
         const aqrLightColor = isCustom ? customDarkAccent : '#444746';
         const aqrDarkColor = isCustom ? customLightAccent : '#C4C7C5';
 
+        const fcLightColor = isCustom ? customDarkAccent : '#444746';
+        const fcDarkColor = isCustom ? customLightAccent : '#C4C7C5';
+
         let dragInTimeMenuRule = '';
         if (isCustom) {
             dragInTimeMenuRule = `
@@ -238,6 +250,7 @@ window.TimTools = window.TimTools || {};
                 --gp-icon-ds: ${appTheme === 'light' ? dsLightColor : dsDarkColor};
                 --gp-icon-kml: ${appTheme === 'light' ? kmlLightColor : kmlDarkColor};
                 --gp-icon-aqr: ${appTheme === 'light' ? aqrLightColor : aqrDarkColor};
+                --gp-icon-fc: ${appTheme === 'light' ? fcLightColor : fcDarkColor};
             }
 
             html.gp-theme-light, html.gp-timtools-theme-light {
@@ -248,6 +261,7 @@ window.TimTools = window.TimTools || {};
                 --gp-icon-ds: ${dsLightColor};
                 --gp-icon-kml: ${kmlLightColor};
                 --gp-icon-aqr: ${aqrLightColor};
+                --gp-icon-fc: ${fcLightColor};
             }
 
             html.gp-theme-dark, html.gp-timtools-theme-dark {
@@ -258,6 +272,7 @@ window.TimTools = window.TimTools || {};
                 --gp-icon-ds: ${dsDarkColor};
                 --gp-icon-kml: ${kmlDarkColor};
                 --gp-icon-aqr: ${aqrDarkColor};
+                --gp-icon-fc: ${fcDarkColor};
             }
 
             /* Up Navigation Button */
@@ -304,6 +319,16 @@ window.TimTools = window.TimTools || {};
             .gp-ft-info-remove-btn:not(:hover),
             .gp-ft-toolbar-remove-btn:not(:hover) {
                 color: var(--gp-active-accent) !important;
+            }
+
+            /* Face Cropper toolbar button on /people */
+            .gp-fc-toolbar-btn, .gp-fc-toolbar-btn svg, .gp-fc-toolbar-btn svg path {
+                color: var(--gp-icon-fc) !important;
+                fill: var(--gp-icon-fc) !important;
+            }
+            .gp-fc-toolbar-btn.is-active, .gp-fc-toolbar-btn.is-active svg, .gp-fc-toolbar-btn.is-active svg path {
+                color: var(--gp-active-accent) !important;
+                fill: var(--gp-active-accent) !important;
             }
 
             /* Fallback toolbar colors before html theme class attaches */

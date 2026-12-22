@@ -50,6 +50,7 @@
         "src/content/modules/smart_archiving/smart_archiving.js",
         "src/content/modules/album_quick_remove/album_quick_remove.js",
         "src/content/modules/face_tags/face_tags.js",
+        "src/content/modules/face_cropper/face_cropper.js",
         "src/content/main.js"
       ],
       "css": [
@@ -59,7 +60,8 @@
         "src/content/modules/drag_in_time/styles.css",
         "src/content/modules/smart_archiving/smart_archiving.css",
         "src/content/modules/album_quick_remove/album_quick_remove.css",
-        "src/content/modules/face_tags/face_tags.css"
+        "src/content/modules/face_tags/face_tags.css",
+        "src/content/modules/face_cropper/face_cropper.css"
       ],
       "run_at": "document_idle"
     }

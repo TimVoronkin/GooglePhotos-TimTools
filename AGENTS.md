@@ -61,6 +61,7 @@ src/options/
 | `SmartArchiving` | `enableSmartArchiving` | `smart_archiving/` | `Z5xsfc`, `snAcKc`, `w7TP3c` | Per-account visibility filter albums with 1-click archive/unarchive toggles; includes `mobile_bookmarklet.js` |
 | `KmlExport` | `enableKmlExport` | `kml_export/` | — | Extracts GPS & timestamps from selected photos into KML routes (`ui`, `extractor`, `generator`, `main`; `Modules.KmlExport.Controller`) |
 | `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b`, `h0xYQd`, `EzkLib` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People, optional "wrong person" removal icon on tags, Info thumbnails, and selection toolbar (persistent selection tracking + scroll-preserving reload), renderer reused in Options live preview |
+| `FaceCropper` | `enableFaceCropper` | `face_cropper/` | `yQelMe`, `EzkLib`, `fDcn4b`, `h0xYQd`, `VrseUb` | `/people` toolbar button to select clusters in native grid, scan face boxes with pause/stop, cache metadata in IndexedDB, review square-fitted crops in grid/row view with live margin/sort controls, and remove wrong-person matches |
 | `DateSearch` | `enableDateSearch` | `date_search/` | — | Search bar calendar picker + EN/UK/RU natural-language date parsing |
 | `UpButton` | `enableUpButton` | `up_button/` | — | Viewer header button (`.rMGHCb`) that strips sub-context URL and jumps to main timeline (optional auto-close) |
 | `DeleteShortcut` | `enableDeleteShortcut` | `delete_shortcut/` | — | Physical `Delete`/`Enter`/`Escape` photo deletion with input-field guard |
@@ -137,7 +138,7 @@ Response: strip `)]}'\n`, filter lines containing `wrb.fr`, parse `JSON.parse(li
 | `DaSgWe` | Batch edit timestamps/tz | `[[[dedupKey, timestampSec, timezoneSec], ...]]` |
 | `VrseUb` | Item info (`dedupKey`, tz) — **no** face data | `[mediaKey, null, null, null, null]` |
 | `ycV3Nd` | Remove item from album | `[[albumItemKey]]` (`source-path: /album/${albumKey}`) |
-| `fDcn4b` | Photo metadata (`root[11]` = `dedupKey`) + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
+| `fDcn4b` | Photo metadata (`root[2]` = original filename, `root[11]` = `dedupKey`) + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
 | `h0xYQd` | Remove face result ("Wrong person" inline; batch arrays supported; returns `[]` on success, `null`/gRPC `[3]` on error; no refresh RPC or undo) | `[null, [...dedupKeys], [...photoKeys], [1, [[1]]], [null, [[[[[null, clusterId]]]]]]]` |
 | `sCpehe` | Fetch cluster metadata before native "Remove results" dialog | `[[[clusterId]], [null, [null, [], [null, 1]]]]` |
 | `EzkLib` | Paginate person cluster items (`parsed[0]` items, `parsed[1]` nextToken). Item: `[0]=mediaKey`, `[1]=[baseUrl,w,h]`, `[2]=tsMs`, `[3]=dedupKey`, `[4]=tzOffsetMs`, `[15]["76647426"]`=video meta | `[null, null, pageTokenOrNull, null, pageTokenOrNull ? null : 50, null, 1, [null, [[[[[null, clusterId]]]]]], null, null, String(Date.now())]` |

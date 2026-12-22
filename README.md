@@ -50,7 +50,16 @@ _Overlay recognized face bounding boxes and name labels directly on photos._
 - **Customizable Appearance & Live Preview:** Configure coloring mode (`Single color`, `By status` for named / unnamed / current person with distinctness warning, `Unique per person` deterministic from cluster ID with Full / Vivid / Pastel palettes, or `Unique per photo` max-contrast CIE Lab sequence), frame style (`Sharp`, `Rounded`, `Corner brackets`, `Ellipse`, `Crosshair`, or hidden), line thickness, tag position, font size, background style (including dark translucent pill with colored text), unlabeled face text, and clickability with a live preview in Options.
 - **Wrong Person Removal:** Optional `person-off` icon on face tags (matching tag text color, even when unlabeled text is empty, with optional hover-only reveal), in the bottom-right corner of each face thumbnail in **Info → People** (accent color with no idle background, turning red on hover; stays visible on videos too), and/or in the top selection toolbar on a person search page (batch removes selected photos). Sends Google Photos' native `h0xYQd` ("Wrong person") RPC with an optional confirmation dialog (`Remove` focused by default for fast `Enter` confirm).
 
-### 5. Date Search & Picker
+### 5. Face Cropper
+
+_Extract, review, and clean face clusters directly from `/people`._
+
+- **`/people` Toolbar Integration:** Adds a `recent-actors` button to the left of **Hide faces from memories** that expands inline into multi-select mode with **Select all**, **Select named**, **Clear selection**, and `Shift + Click` range selection.
+- **Pre-Scan Confirmation:** Counts real photo totals per cluster via `EzkLib` (with estimated scan time and video skipping) and optionally reuses cached face boxes from previous scans.
+- **Persistent Local Cache:** Scans face bounding boxes (`fDcn4b`), storing lightweight metadata (`bbox`, `dedupKey`, dimensions, file format, other-people count) in `IndexedDB` so scans reopen instantly after reload (with **Refresh URLs** for expired links).
+- **Grid & Row Reviewer:** Full-screen viewer with **Grid by person** (collapsible sections) and **One person per row** (merged sticky avatar + name column), always-square crops with live margin/size controls, custom themed dropdowns for people/face sorting (with invert toggles), **Dupes** mode (`Separate`, `Grouped`, `Largest only`, `Smallest only`), **Badge** mode (`None`, `Size`, `DD.MM.YYYY`, `hh:mm DD.MM.YYYY`, `Other people`, `Same face (+N)`, `File format`), total scan ETA, and hover **Wrong person** (`h0xYQd`) removal.
+
+### 6. Date Search & Picker
 
 _Instant date navigation and natural language search parsing._
 
@@ -58,7 +67,7 @@ _Instant date navigation and natural language search parsing._
 - **Interactive Calendar:** Pick any day, month, or year from a custom Material-styled calendar dropdown to jump directly to that date in your timeline.
 - **Natural Language Parsing:** Automatically understands typed dates in English, Ukrainian, and Russian (e.g., _"15 May"_, _"15 травня"_, _"2023.08.12"_) and formats them into Google Photos' search syntax.
 
-### 6. Up Navigation Button
+### 7. Up Navigation Button
 
 _Escape albums and searches back to the main timeline without losing your place._
 
@@ -66,7 +75,7 @@ _Escape albums and searches back to the main timeline without losing your place.
 - **URL Parameter Stripping:** Removes contextual tracking queries from the URL and opens the identical photo in the primary photostream timeline.
 - **Optional Auto-Close:** Configure whether clicking "Up" automatically closes the single photo view to land directly on the grid.
 
-### 7. Delete Shortcut
+### 8. Delete Shortcut
 
 _Native physical keyboard shortcut to delete photos quickly._
 
@@ -74,7 +83,7 @@ _Native physical keyboard shortcut to delete photos quickly._
 - **Keyboard Confirmation:** Press `Enter` to confirm the deletion modal or `Escape` to dismiss.
 - **Input Guard:** Smartly ignores keystrokes whenever typing inside text fields, search bars, or description editors.
 
-### 8. Quick Remove from Album (AlbumQuickRemove)
+### 9. Quick Remove from Album (AlbumQuickRemove)
 
 _One-click detachment of photos from albums inside the Info sidebar._
 

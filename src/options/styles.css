@@ -353,6 +353,11 @@ h1 {
     -webkit-mask-image: url('../../assets/icons/ar-on-you.svg');
 }
 
+.icon-recent-actors {
+    mask-image: url('../../assets/icons/recent-actors.svg');
+    -webkit-mask-image: url('../../assets/icons/recent-actors.svg');
+}
+
 .card-title {
     font-size: 15px;
     font-weight: 500;

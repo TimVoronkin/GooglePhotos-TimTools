@@ -34,6 +34,7 @@ window.TimTools = window.TimTools || {};
         faceTagsShowRemoveInInfo: false,
         faceTagsShowRemoveInToolbar: false,
         faceTagsRemoveConfirm: true,
+        enableFaceCropper: true,
         smartArchivingFilters: [],
         smartArchivingFiltersByAccount: {},
         kmlCreateSubfolder: true,
