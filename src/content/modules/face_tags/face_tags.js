@@ -15,6 +15,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         };
 
     const BROWSER_VISIBLE_KEY = 'gp_timtools_face_tags_visible';
+    const RELOAD_STATE_KEY = 'gp_timtools_ft_reload_state';
     const MAX_CACHE_ENTRIES = 150;
     const DISTINCT_WARNING_THRESHOLD = 38;
 
@@ -587,6 +588,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _inFlight: new Map(),          // photoId -> Promise
         _removingClusters: new Set(),  // clusterId currently executing h0xYQd
         _clusterHrefCache: new Map(),  // clusterId -> full URL string
+        _clusterItemsCache: new Map(), // clusterId -> { items: Array<{mediaKey, dedupKey, timestampMs, tzOffsetMs}>, fetchedAt }
+        _trackedClusterId: null,
+        _trackedSelectedKeys: new Set(),
+        _lastSelectedGridKey: null,
+        _scrollSyncRafId: null,
         _viewportEl: null,
         _layerEl: null,
         _framesLayerEl: null,
@@ -660,6 +666,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             this.ensureOverlayElements();
             this.attachGlobalListeners();
+            this.restoreReloadState();
 
             this._lastUrl = window.location.href;
             this._observer = new MutationObserver((records) => {
@@ -867,6 +874,59 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             document.addEventListener('transitionend', () => {
                 if (this._tagsVisible) this.scheduleSyncBurst(200, true);
             }, { passive: true });
+
+            // Track selected photo keys across virtualized scrolling & Shift+Click ranges on person grids
+            document.addEventListener('scroll', () => {
+                if (!this.isPersonGridPage() || !this._settings.faceTagsShowRemoveInToolbar) return;
+                if (this._scrollSyncRafId !== null) return;
+                this._scrollSyncRafId = requestAnimationFrame(() => {
+                    this._scrollSyncRafId = null;
+                    this.syncTrackedSelection();
+                    this.syncToolbarRemoveButton();
+                });
+            }, { passive: true, capture: true });
+
+            document.addEventListener('click', (e) => {
+                if (!this.isPersonGridPage() || !this._settings.faceTagsShowRemoveInToolbar) return;
+                const clearBtn = e.target.closest?.('button[aria-label="Clear selection"], [aria-label="Clear selection"]');
+                if (clearBtn) {
+                    this.resetTrackedSelection();
+                    return;
+                }
+                const checkbox = e.target.closest?.('.rtIMgb [role="checkbox"]');
+                if (!checkbox) return;
+                const tile = checkbox.closest('.rtIMgb');
+                const mediaKey = this.extractMediaKeyFromTile(tile);
+                if (!mediaKey) return;
+
+                const clusterId = extractCurrentSearchClusterId();
+                if (clusterId && clusterId !== this._trackedClusterId) {
+                    this.resetTrackedSelection(clusterId);
+                }
+
+                const prevKey = this._lastSelectedGridKey;
+                const isShift = Boolean(e.shiftKey);
+                const wasChecked = checkbox.getAttribute('aria-checked') === 'true';
+
+                setTimeout(() => {
+                    if (!this.isPersonGridPage()) return;
+                    const nowChecked = checkbox.getAttribute('aria-checked') === 'true' || tile.classList.contains('R1sU4e');
+                    if (nowChecked) {
+                        this._trackedSelectedKeys.add(mediaKey);
+                        this._lastSelectedGridKey = mediaKey;
+                        if (isShift && prevKey && prevKey !== mediaKey && clusterId) {
+                            this.fillShiftClickRange(clusterId, prevKey, mediaKey);
+                        }
+                    } else if (wasChecked || !nowChecked) {
+                        this._trackedSelectedKeys.delete(mediaKey);
+                        if (this._lastSelectedGridKey === mediaKey) {
+                            this._lastSelectedGridKey = null;
+                        }
+                    }
+                    this.syncTrackedSelection();
+                    this.syncToolbarRemoveButton();
+                }, 40);
+            }, true);
         },
 
         getCurrentPhotoKey: function () {
@@ -994,6 +1054,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this.hideOverlay();
                 this.removeAllToggleButtons();
                 this.removeAllInfoRemoveButtons();
+                this.syncTrackedSelection();
                 this.syncToolbarRemoveButton();
                 return;
             }
@@ -1163,22 +1224,209 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return Boolean(extractCurrentSearchClusterId());
         },
 
-        getSelectedGridPhotos: function () {
-            const nodes = document.querySelectorAll('.rtIMgb.nV0gYe.WjVZdb.R1sU4e');
-            const keys = [];
-            const elements = [];
-            const seen = new Set();
+        getGridScrollContainer: function () {
+            return document.querySelector('c-wiz.B6Rt6d.zcLWac.eejsDc.eYBxsc')
+                || document.querySelector('c-wiz.B6Rt6d.zcLWac.eejsDc')
+                || document.scrollingElement;
+        },
 
-            for (const el of nodes) {
-                const link = el.querySelector('a[href*="/photo/"]');
-                const href = link?.getAttribute('href') || '';
-                const m = href.match(/\/photo\/([A-Za-z0-9_-]+)/);
-                if (!m || !m[1] || seen.has(m[1])) continue;
-                seen.add(m[1]);
-                keys.push(m[1]);
-                elements.push(el);
+        extractMediaKeyFromTile: function (el) {
+            if (!el) return null;
+            const link = el.querySelector('a[href*="/photo/"]');
+            const href = link?.getAttribute('href') || '';
+            const m = href.match(/\/photo\/([A-Za-z0-9_-]+)/);
+            return m && m[1] ? m[1] : null;
+        },
+
+        resetTrackedSelection: function (nextClusterId = null) {
+            this._trackedClusterId = nextClusterId;
+            this._trackedSelectedKeys.clear();
+            this._lastSelectedGridKey = null;
+        },
+
+        // Reads native selection counter (e.g. "12 selected") from the selection toolbar even when tiles are virtualized out
+        getNativeToolbarSelectedCount: function () {
+            const targetContainer = this.findSelectionToolbarContainer();
+            if (!targetContainer) return 0;
+            const clearBtn = document.querySelector('button[aria-label="Clear selection"], [aria-label="Clear selection"]');
+            const bar = (clearBtn && clearBtn.closest('[role="menubar"], .QtDoYb, header, div.yDSiEe'))
+                || targetContainer.closest('[role="menubar"], header, .QtDoYb, .c9yG5b')?.parentElement
+                || targetContainer.parentElement
+                || document;
+            const text = (bar.textContent || '').replace(/\s+/g, ' ').trim();
+            const m = text.match(/(\d+)\s+(?:selected|вибрано|выбрано)/i)
+                || text.match(/(?:^|\s)(\d+)\s*$/);
+            return m ? parseInt(m[1], 10) : 0;
+        },
+
+        // Synchronizes visible DOM selection state into _trackedSelectedKeys so virtualized off-screen selections survive scrolling
+        syncTrackedSelection: function () {
+            const clusterId = extractCurrentSearchClusterId();
+            if (!clusterId || this.getCurrentPhotoKey()) {
+                if (this._trackedSelectedKeys.size > 0 || this._trackedClusterId !== null) {
+                    this.resetTrackedSelection(null);
+                }
+                return;
+            }
+            if (clusterId !== this._trackedClusterId) {
+                this.resetTrackedSelection(clusterId);
+            }
+
+            const hasToolbar = Boolean(this.findSelectionToolbarContainer());
+            const mountedTiles = document.querySelectorAll('.rtIMgb');
+            let mountedSelectedCount = 0;
+
+            for (const tile of mountedTiles) {
+                const mk = this.extractMediaKeyFromTile(tile);
+                if (!mk) continue;
+                const isSelected = tile.classList.contains('R1sU4e')
+                    || Boolean(tile.querySelector('[role="checkbox"][aria-checked="true"]'));
+                if (isSelected) {
+                    mountedSelectedCount++;
+                    this._trackedSelectedKeys.add(mk);
+                } else {
+                    this._trackedSelectedKeys.delete(mk);
+                }
+            }
+
+            if (!hasToolbar && mountedSelectedCount === 0 && this._trackedSelectedKeys.size > 0) {
+                this.resetTrackedSelection(clusterId);
+            }
+        },
+
+        // Fetches all media items (mediaKey, dedupKey, timestampMs, tzOffsetMs) for a cluster via EzkLib
+        fetchClusterItems: async function (clusterId, forceRefresh = false) {
+            if (!clusterId) return [];
+            const cached = this._clusterItemsCache.get(clusterId);
+            if (!forceRefresh && cached && (Date.now() - cached.fetchedAt) < 5 * 60 * 1000) {
+                return cached.items;
+            }
+
+            const items = [];
+            const seen = new Set();
+            let pageToken = null;
+            const MAX_PAGES = 40;
+            for (let page = 0; page < MAX_PAGES; page++) {
+                const payload = pageToken
+                    ? [null, null, pageToken, null, null, null, 1, [null, [[[[[null, clusterId]]]]]], null, null, String(Date.now())]
+                    : [null, null, null, null, 50, null, 1, [null, [[[[[null, clusterId]]]]]], null, null, String(Date.now())];
+                const resp = await window.TimTools.API.makeRequest('EzkLib', payload);
+                const list = Array.isArray(resp?.[0]) ? resp[0] : [];
+                for (const entry of list) {
+                    const mediaKey = entry?.[0];
+                    if (typeof mediaKey !== 'string' || !mediaKey || seen.has(mediaKey)) continue;
+                    seen.add(mediaKey);
+                    items.push({
+                        mediaKey,
+                        dedupKey: typeof entry?.[3] === 'string' && entry[3] ? entry[3] : null,
+                        timestampMs: typeof entry?.[2] === 'number' ? entry[2] : 0,
+                        tzOffsetMs: typeof entry?.[4] === 'number' ? entry[4] : 0
+                    });
+                }
+                const nextToken = typeof resp?.[1] === 'string' && resp[1] ? resp[1] : null;
+                if (!nextToken || list.length === 0) break;
+                pageToken = nextToken;
+            }
+
+            this._clusterItemsCache.set(clusterId, { items, fetchedAt: Date.now() });
+            return items;
+        },
+
+        fillShiftClickRange: async function (clusterId, fromKey, toKey) {
+            try {
+                const items = await this.fetchClusterItems(clusterId);
+                const idxA = items.findIndex((it) => it.mediaKey === fromKey);
+                const idxB = items.findIndex((it) => it.mediaKey === toKey);
+                if (idxA === -1 || idxB === -1) return;
+                const start = Math.min(idxA, idxB);
+                const end = Math.max(idxA, idxB);
+                for (let i = start; i <= end; i++) {
+                    this._trackedSelectedKeys.add(items[i].mediaKey);
+                }
+                this.syncToolbarRemoveButton();
+            } catch (err) {
+                logger.warn('Failed to resolve Shift+Click range via EzkLib:', err);
+            }
+        },
+
+        getSelectedGridPhotos: function () {
+            this.syncTrackedSelection();
+            const keys = Array.from(this._trackedSelectedKeys);
+            const elements = [];
+            const selectedSet = new Set(keys);
+            const mountedTiles = document.querySelectorAll('.rtIMgb');
+            for (const el of mountedTiles) {
+                const mk = this.extractMediaKeyFromTile(el);
+                if (mk && selectedSet.has(mk)) {
+                    elements.push(el);
+                }
             }
             return { keys, elements };
+        },
+
+        saveReloadState: function (clusterId, toastText) {
+            try {
+                const scroller = this.getGridScrollContainer();
+                const scrollTop = scroller ? scroller.scrollTop : 0;
+                sessionStorage.setItem(RELOAD_STATE_KEY, JSON.stringify({
+                    clusterId,
+                    scrollTop,
+                    toast: toastText,
+                    savedAt: Date.now()
+                }));
+            } catch (_) {
+                // Ignore sessionStorage errors
+            }
+        },
+
+        restoreReloadState: function () {
+            let raw = null;
+            try {
+                raw = sessionStorage.getItem(RELOAD_STATE_KEY);
+            } catch (_) {
+                return;
+            }
+            if (!raw) return;
+
+            let state = null;
+            try {
+                state = JSON.parse(raw);
+            } catch (_) {
+                sessionStorage.removeItem(RELOAD_STATE_KEY);
+                return;
+            }
+            if (!state || (Date.now() - (state.savedAt || 0)) > 30000) {
+                sessionStorage.removeItem(RELOAD_STATE_KEY);
+                return;
+            }
+
+            const currentClusterId = extractCurrentSearchClusterId();
+            if (!currentClusterId || currentClusterId !== state.clusterId) return;
+
+            sessionStorage.removeItem(RELOAD_STATE_KEY);
+            if (state.toast) {
+                this.showToast(state.toast);
+            }
+
+            const targetScroll = Math.max(0, Number(state.scrollTop) || 0);
+            if (targetScroll <= 0) return;
+
+            let attempts = 0;
+            const MAX_ATTEMPTS = 40;
+            const tryRestore = () => {
+                attempts++;
+                const scroller = this.getGridScrollContainer();
+                if (scroller && scroller.scrollHeight >= targetScroll + 80) {
+                    scroller.scrollTop = targetScroll;
+                    if (Math.abs(scroller.scrollTop - targetScroll) <= 40 || attempts >= MAX_ATTEMPTS) {
+                        return;
+                    }
+                }
+                if (attempts < MAX_ATTEMPTS) {
+                    setTimeout(tryRestore, 150);
+                }
+            };
+            tryRestore();
         },
 
         findSelectionToolbarContainer: function () {
@@ -1215,14 +1463,16 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 return;
             }
 
-            const { keys } = this.getSelectedGridPhotos();
-            if (keys.length === 0) {
+            const targetContainer = this.findSelectionToolbarContainer();
+            if (!targetContainer) {
                 this.removeToolbarRemoveButton();
                 return;
             }
 
-            const targetContainer = this.findSelectionToolbarContainer();
-            if (!targetContainer) {
+            this.syncTrackedSelection();
+            const trackedCount = this._trackedSelectedKeys.size;
+            const nativeCount = this.getNativeToolbarSelectedCount();
+            if (trackedCount === 0 && nativeCount === 0) {
                 this.removeToolbarRemoveButton();
                 return;
             }
@@ -1253,7 +1503,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             const btn = container.querySelector('.gp-ft-toolbar-remove-btn');
             if (btn) {
-                const label = `Remove ${keys.length} selected photo${keys.length === 1 ? '' : 's'} (wrong person)`;
+                const label = (nativeCount > trackedCount)
+                    ? `Remove ${trackedCount} of ${nativeCount} selected photos (wrong person) — scroll past missing selection to capture all`
+                    : `Remove ${trackedCount} selected photo${trackedCount === 1 ? '' : 's'} (wrong person)`;
                 if (btn.getAttribute('title') !== label) btn.setAttribute('title', label);
                 if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
             }
@@ -1272,13 +1524,17 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const clusterId = extractCurrentSearchClusterId();
             if (!clusterId) return;
 
-            const { keys, elements } = this.getSelectedGridPhotos();
-            if (keys.length === 0) return;
+            const { keys } = this.getSelectedGridPhotos();
+            const nativeCount = this.getNativeToolbarSelectedCount();
+            if (keys.length === 0) {
+                this.showToast('No selected photo keys captured — scroll over selected items first', true);
+                return;
+            }
 
             const personName = this.getCurrentPersonDisplayName();
             const needConfirm = this._settings.faceTagsRemoveConfirm !== false;
             if (needConfirm) {
-                const confirmed = await this.showConfirmModal(personName, keys.length);
+                const confirmed = await this.showConfirmModal(personName, keys.length, nativeCount);
                 if (!confirmed) return;
             }
 
@@ -1288,14 +1544,27 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
 
             try {
+                // Bulk-resolve dedupKeys via EzkLib (1-2 RPC calls) before falling back to per-photo fDcn4b/VrseUb
+                const dedupByMediaKey = new Map();
+                try {
+                    const clusterItems = await this.fetchClusterItems(clusterId);
+                    for (const it of clusterItems) {
+                        if (it.dedupKey) dedupByMediaKey.set(it.mediaKey, it.dedupKey);
+                    }
+                } catch (err) {
+                    logger.warn('EzkLib bulk dedupKey fetch failed, falling back to per-photo lookup:', err);
+                }
+
                 const dedupKeys = [];
                 const validPhotoKeys = [];
+                const skippedKeys = [];
                 for (const pk of keys) {
-                    const dk = await this.resolveDedupKey(pk);
+                    const dk = dedupByMediaKey.get(pk) || await this.resolveDedupKey(pk);
                     if (dk) {
                         dedupKeys.push(dk);
                         validPhotoKeys.push(pk);
                     } else {
+                        skippedKeys.push(pk);
                         logger.warn(`Could not resolve dedupKey for [${pk}], skipping.`);
                     }
                 }
@@ -1304,8 +1573,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     throw new Error('Could not resolve dedupKey for any selected photo');
                 }
 
-                // Batch h0xYQd requests in chunks of 25
+                // Batch h0xYQd requests in chunks of 25 and verify non-null response (gRPC errors return null)
                 const BATCH_SIZE = 25;
+                let removedCount = 0;
+                let failedCount = 0;
                 for (let i = 0; i < validPhotoKeys.length; i += BATCH_SIZE) {
                     const batchDedup = dedupKeys.slice(i, i + BATCH_SIZE);
                     const batchPhoto = validPhotoKeys.slice(i, i + BATCH_SIZE);
@@ -1316,26 +1587,32 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         [1, [[1]]],
                         [null, [[[[[null, clusterId]]]]]]
                     ];
-                    await window.TimTools.API.makeRequest('h0xYQd', requestData);
+                    const res = await window.TimTools.API.makeRequest('h0xYQd', requestData);
+                    if (res === null) {
+                        logger.error(`h0xYQd batch [${i}..${i + batchPhoto.length - 1}] returned null (RPC error).`);
+                        failedCount += batchPhoto.length;
+                    } else {
+                        removedCount += batchPhoto.length;
+                    }
                 }
 
-                // Fade out and remove processed tiles from grid
-                const removedSet = new Set(validPhotoKeys);
-                elements.forEach((el) => {
-                    const href = el.querySelector('a[href*="/photo/"]')?.getAttribute('href') || '';
-                    const m = href.match(/\/photo\/([A-Za-z0-9_-]+)/);
-                    if (m && removedSet.has(m[1])) {
-                        el.style.transition = 'opacity 0.22s ease, transform 0.22s ease';
-                        el.style.opacity = '0';
-                        el.style.transform = 'scale(0.85)';
-                        setTimeout(() => el.remove(), 240);
-                    }
-                });
+                if (removedCount === 0) {
+                    throw new Error(`Server rejected removal for all ${failedCount} photo(s)`);
+                }
 
-                const count = validPhotoKeys.length;
+                this._clusterItemsCache.delete(clusterId);
+                this.resetTrackedSelection(clusterId);
+
                 const targetText = personName ? ` from "${personName}"` : '';
-                this.showToast(`Removed ${count} photo${count === 1 ? '' : 's'}${targetText} (wrong person)`);
-                setTimeout(() => this.syncToolbarRemoveButton(), 280);
+                const extras = [];
+                if (skippedKeys.length > 0) extras.push(`${skippedKeys.length} skipped`);
+                if (failedCount > 0) extras.push(`${failedCount} failed`);
+                const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
+                const toastMsg = `Removed ${removedCount} photo${removedCount === 1 ? '' : 's'}${targetText} (wrong person)${suffix}`;
+
+                // Reload page while preserving scrollTop so Google Photos rebuilds masonry grid & date headers cleanly
+                this.saveReloadState(clusterId, toastMsg);
+                window.location.reload();
             } catch (err) {
                 logger.error('Failed to batch remove selected photos as wrong person:', err);
                 this.showToast(`Failed to remove selected photos: ${err.message || err}`, true);
@@ -1785,12 +2062,15 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             logger.log(`Sending h0xYQd (wrong person) for photo [${photoKey}] dedup [${dedupKey}] cluster [${clusterId}]...`);
             const result = await window.TimTools.API.makeRequest('h0xYQd', requestData);
+            if (result === null) {
+                throw new Error('Server rejected wrong-person removal (null RPC response)');
+            }
             logger.log('RPC h0xYQd completed. Result:', result);
             return result;
         },
 
         // Material 3 confirmation modal with full keydown trap (Tab cycle, Escape cancel, Enter confirm)
-        showConfirmModal: function (personName, count = 1) {
+        showConfirmModal: function (personName, count = 1, totalSelected = 0) {
             return new Promise((resolve) => {
                 const existing = document.querySelector('.gp-ft-modal-overlay');
                 if (existing) existing.remove();
@@ -1798,6 +2078,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const previouslyFocused = document.activeElement;
                 const displayName = personName ? `"${this.escapeHtml(personName)}"` : 'this unrecognized person';
                 const isBatch = count > 1;
+                const mismatchNote = (totalSelected > count)
+                    ? `<span class="gp-ft-modal-subtext">Note: Google Photos shows <b>${totalSelected}</b> selected, but only <b>${count}</b> were captured in memory (off-screen virtualized tiles must be scrolled into view before removal).</span>`
+                    : '';
                 const bodyTarget = isBatch
                     ? `Remove <b>${count} selected photos</b> from <span class="gp-ft-modal-target-person">${displayName}</span> as <b>Wrong person</b>?`
                     : `Remove this photo from <span class="gp-ft-modal-target-person">${displayName}</span> as <b>Wrong person</b>?`;
@@ -1814,6 +2097,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         </div>
                         <div class="gp-ft-modal-body">
                             ${bodyTarget}
+                            ${mismatchNote}
                             <span class="gp-ft-modal-subtext">Google Photos has no undo for this action. On European accounts, a removed face cannot be manually re-added to the cluster.</span>
                         </div>
                         <div class="gp-ft-modal-footer">

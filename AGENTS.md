@@ -60,7 +60,7 @@ src/options/
 | `DragInTime` | `enableDragInTime` | `drag_in_time/` | `DaSgWe` | Interactive timeline modal to drag/reorder photos and batch-update timestamps (templates in `templates/`) |
 | `SmartArchiving` | `enableSmartArchiving` | `smart_archiving/` | `Z5xsfc`, `snAcKc`, `w7TP3c` | Per-account visibility filter albums with 1-click archive/unarchive toggles; includes `mobile_bookmarklet.js` |
 | `KmlExport` | `enableKmlExport` | `kml_export/` | — | Extracts GPS & timestamps from selected photos into KML routes (`ui`, `extractor`, `generator`, `main`; `Modules.KmlExport.Controller`) |
-| `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b`, `h0xYQd` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People, optional "wrong person" removal icon on tags and Info thumbnails (confirm modal), renderer reused in Options live preview |
+| `FaceTags` | `enableFaceTags` | `face_tags/` | `fDcn4b`, `h0xYQd`, `EzkLib` | Face bounding boxes & name labels overlay with `Show/Hide face tags` in Info -> People, optional "wrong person" removal icon on tags, Info thumbnails, and selection toolbar (persistent selection tracking + scroll-preserving reload), renderer reused in Options live preview |
 | `DateSearch` | `enableDateSearch` | `date_search/` | — | Search bar calendar picker + EN/UK/RU natural-language date parsing |
 | `UpButton` | `enableUpButton` | `up_button/` | — | Viewer header button (`.rMGHCb`) that strips sub-context URL and jumps to main timeline (optional auto-close) |
 | `DeleteShortcut` | `enableDeleteShortcut` | `delete_shortcut/` | — | Physical `Delete`/`Enter`/`Escape` photo deletion with input-field guard |
@@ -106,10 +106,13 @@ All runtime code attaches to `window.TimTools`:
 | Info sidebar | `.YW656b` | No `[aria-hidden="true"]`; visible computed style; `rect.left >= innerWidth * 0.4` |
 | People section | `div.rgXyU` (`div.wiOkb` header, `ul.cdLvR > li.nenVne > a.eNIBQd[data-id]`) | Visible rect; no `[aria-hidden="true"]`. Note: `li.nenVne` is `88×123px` (includes label space below `88×88px` `div.ixNDbb` thumbnail) |
 | Albums list (Info) | `.KlIBpb` -> `li.hH3Q8d` -> `a.rugHuc` | Visible rect; no `[aria-hidden="true"]` |
+| Grid scroll container | `c-wiz.B6Rt6d.zcLWac.eejsDc.eYBxsc` | Main scrollable container for cluster grids; `/people` uses `div.B6Rt6d.zcLWac.eejsDc` |
+| `/people` toolbar | `div.ZM9jAb.P1YONb` -> `div.CW4hUc` | Prepend before visible `div.DNAsC.A1fzDc.Rrnmhc` (`Hide faces from memories` pill); ignore hidden mobile `div.DNAsC.G6iPcb.dC2eef` |
+| `/people` tile | `div.rtIMgb` -> `div.kyXI1d` -> `a.p137Zd[aria-label]` + `div.RY3tic[data-latest-bg]` | Image is CSS `background-image` (not `<img>`); named label in `div.tM9Q7d`, unnamed has empty `<div></div>` and `aria-label="Unnamed face"` |
 
 ### Critical Project-Wide Gotchas
 
-1. **DOM virtualization:** Google caches 9+ inactive slides in DOM. Never call bare `document.querySelector()` without checking rect geometry and `[aria-hidden="true"]`.
+1. **DOM virtualization:** Google caches 9+ inactive slides in DOM and unmounts off-screen grid tiles (including **selected** tiles — toolbar keeps `"N selected"`, while `.rtIMgb.R1sU4e` drops to `0`). Never call bare `document.querySelector()` without checking rect geometry and `[aria-hidden="true"]`. Track selected grid keys persistently across scrolls.
 2. **MutationObserver self-loop freeze:** When observing `document.body` with `attributes: ['class','style',...]`, ignore mutations on your own injected nodes, coalesce bursts with `requestAnimationFrame`, and cache last geometry/state before writing `style.*`. Otherwise style updates recurse infinitely and freeze the tab.
 3. **Overlay stacking context & `z-index`:** Direct `<body>` children cannot sit between `img.BiCYpc` and the 3-dot menu / toolbar / minimap because `c-wiz.Cv8Rjc` traps the viewer at `z-index: 450` and `div.QtDoYb` (`height: 64px`, `pointer-events: auto` even at `opacity: 0`) traps the 3-dot menu (`z: 7001`) at `z-index: 200`. Mount viewer overlays inside `div.fzyONc` (NO `.QtVoBc` required — Google omits `.QtVoBc` when Info panel is closed!) at `z-index: 10`, or inside `div.LP85Mb > div.NF1Dnd` (`z-index: 1002`, before minimap `div.XkWAb-pVNTue` `z: 1003`) when zoomed. For exact zoomed photo bounds, use `div.LP85Mb > div.NF1Dnd > div.XkWAb-GfpNfc` (NOT `img.XkWAb-Iak2Lc`, which is the square power-of-two padded `z0` tile).
 4. **Search URL encoding trap:** Build `${origin}${accountPrefix}/search/${token}` (preserving optional `/u/<n>`; never relative `./search/...` from `/photo/<id>`). Use **standard Base64** (`+`, `/`) wrapped with `encodeURIComponent(btoa(bin))` — NOT base64url (`-`, `_`), which fails Google's decoder and redirects to a text search (`ClBDZ0Fp...`).
@@ -135,12 +138,14 @@ Response: strip `)]}'\n`, filter lines containing `wrb.fr`, parse `JSON.parse(li
 | `VrseUb` | Item info (`dedupKey`, tz) — **no** face data | `[mediaKey, null, null, null, null]` |
 | `ycV3Nd` | Remove item from album | `[[albumItemKey]]` (`source-path: /album/${albumKey}`) |
 | `fDcn4b` | Photo metadata (`root[11]` = `dedupKey`) + face boxes (3-level join documented in `face_tags.js`) | `[photoId]` |
-| `h0xYQd` | Remove face result ("Wrong person" inline; no follow-up RPC or undo) | `[null, [dedupKey], [photoKey], [1, [[1]]], [null, [[[[[null, clusterId]]]]]]]` |
+| `h0xYQd` | Remove face result ("Wrong person" inline; batch arrays supported; returns `[]` on success, `null`/gRPC `[3]` on error; no refresh RPC or undo) | `[null, [...dedupKeys], [...photoKeys], [1, [[1]]], [null, [[[[[null, clusterId]]]]]]]` |
 | `sCpehe` | Fetch cluster metadata before native "Remove results" dialog | `[[[clusterId]], [null, [null, [], [null, 1]]]]` |
+| `EzkLib` | Paginate person cluster items (`parsed[0]` items, `parsed[1]` nextToken). Item: `[0]=mediaKey`, `[1]=[baseUrl,w,h]`, `[2]=tsMs`, `[3]=dedupKey`, `[4]=tzOffsetMs`, `[15]["76647426"]`=video meta | `[null, null, pageTokenOrNull, null, pageTokenOrNull ? null : 50, null, 1, [null, [[[[[null, clusterId]]]]]], null, null, String(Date.now())]` |
+| `yQelMe` | Paginate `/people` clusters (`parsed[0]` nextToken, `parsed[1][0][1]` array). Cluster: `[0][0]=clusterId`, `[1][0]=avatarUrl`, `[1][2]=tsMs`, `[1][3]=count` (may differ from `EzkLib` total), `[1][5]=name` | `[pageTokenOrNull, null, null, [[1, null, 1]]]` (`source-path: /people`) |
 
 **Critical key traps:**
 - `ycV3Nd` requires per-album `albumItemKey` (`snAcKc` `item[0]`), NOT global `photoKey`/`dedupKey` (`item[3]`). Always map via `snAcKc` first.
-- `h0xYQd` requires both `dedupKey` (`fDcn4b` `root[11]` or `VrseUb` `info[0][3]`) and `photoKey`, plus string `clusterId` (`data-id`). Do NOT pass numeric pair, secondary `+2^24` key, or `detectionId`.
+- `h0xYQd` requires BOTH `dedupKeys` (`EzkLib` `item[3]`, `fDcn4b` `root[11]`, or `VrseUb` `info[0][3]`) and `photoKeys`, plus string `clusterId` (`data-id`). Passing `null` for `dedupKeys` fails with gRPC `[3]` on unnamed clusters (even in Google's native UI). Do NOT pass numeric pair, secondary `+2^24` key, or `detectionId`.
 
 ---
 
