@@ -1602,6 +1602,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
                 this._clusterItemsCache.delete(clusterId);
                 this.resetTrackedSelection(clusterId);
+                this.broadcastFaceRemoval(clusterId, validPhotoKeys.slice(0, removedCount));
 
                 const targetText = personName ? ` from "${personName}"` : '';
                 const extras = [];
@@ -2066,7 +2067,35 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 throw new Error('Server rejected wrong-person removal (null RPC response)');
             }
             logger.log('RPC h0xYQd completed. Result:', result);
+            this.broadcastFaceRemoval(clusterId, [photoKey]);
             return result;
+        },
+
+        // Notify other extension tabs (e.g. FaceCropper) immediately after h0xYQd succeeds
+        broadcastFaceRemoval: function (clusterId, mediaKeys) {
+            if (!clusterId || !Array.isArray(mediaKeys) || mediaKeys.length === 0) return;
+            const payload = {
+                type: 'FACES_REMOVED',
+                clusterId,
+                mediaKeys,
+                ts: Date.now()
+            };
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    const ch = new BroadcastChannel('gp_timtools_face_sync');
+                    ch.postMessage(payload);
+                    ch.close();
+                }
+            } catch (_) {
+                // Ignore BroadcastChannel errors
+            }
+            try {
+                if (chrome.storage && chrome.storage.local) {
+                    chrome.storage.local.set({ gp_timtools_face_sync_event: payload });
+                }
+            } catch (_) {
+                // Ignore storage errors
+            }
         },
 
         // Material 3 confirmation modal with full keydown trap (Tab cycle, Escape cancel, Enter confirm)

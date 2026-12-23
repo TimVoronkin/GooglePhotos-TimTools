@@ -35,6 +35,71 @@ const enableSmartArchiving = document.getElementById('enableSmartArchiving');
 const enableKmlExport = document.getElementById('enableKmlExport');
 const enableFaceTags = document.getElementById('enableFaceTags');
 const enableFaceCropper = document.getElementById('enableFaceCropper');
+const faceCropperGradientPreset = document.getElementById('faceCropperGradientPreset');
+const faceCropperGradientReverse = document.getElementById('faceCropperGradientReverse');
+const faceCropperSizeScale = document.getElementById('faceCropperSizeScale');
+const faceCropperSizeScaleHint = document.getElementById('faceCropperSizeScaleHint');
+const faceCropperGradientBar = document.getElementById('faceCropperGradientBar');
+const faceCropperGradientSamples = document.getElementById('faceCropperGradientSamples');
+
+const FC_GRADIENT_PRESETS = {
+    traffic: ['#FF5252', '#FFD600', '#66BB6A'],
+    viridis: ['#7B52AB', '#3B82A6', '#21A68D', '#8ED156', '#FDE725'],
+    ocean: ['#5C7CFA', '#38BDF8', '#22D3EE', '#34D399'],
+    thermal: ['#7E57C2', '#EC407A', '#FF7043', '#FFEE58'],
+    sunset: ['#E53935', '#FF7043', '#FFB74D', '#FFE082']
+};
+
+const FC_SCALE_HINTS = {
+    percentile: 'Ignores extreme outliers (5% smallest / 5% largest) so typical faces use the full color range.',
+    sqrt: 'Applies a square-root curve to expand detail among smaller/medium faces while keeping true min and max.',
+    linear: 'Maps strictly from smallest to largest face px; one huge close-up can make most other faces shift to one end.'
+};
+
+function fcSampleGradient(t, presetKey, reverse) {
+    const stops = FC_GRADIENT_PRESETS[presetKey] || FC_GRADIENT_PRESETS.traffic;
+    let x = Math.max(0, Math.min(1, Number(t) || 0));
+    if (reverse) x = 1 - x;
+    if (stops.length === 1) return stops[0];
+    const scaled = x * (stops.length - 1);
+    const idx = Math.min(stops.length - 2, Math.floor(scaled));
+    const frac = scaled - idx;
+    const parse = (hex) => {
+        const c = hex.replace('#', '');
+        return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+    };
+    const a = parse(stops[idx]);
+    const b = parse(stops[idx + 1]);
+    const r = Math.round(a[0] + (b[0] - a[0]) * frac);
+    const g = Math.round(a[1] + (b[1] - a[1]) * frac);
+    const bl = Math.round(a[2] + (b[2] - a[2]) * frac);
+    return `rgb(${r}, ${g}, ${bl})`;
+}
+
+function updateFaceCropperGradientPreview() {
+    if (!faceCropperGradientBar || !faceCropperGradientSamples) return;
+    const presetKey = faceCropperGradientPreset ? faceCropperGradientPreset.value : 'traffic';
+    const reverse = faceCropperGradientReverse ? faceCropperGradientReverse.checked : false;
+    const scaleMode = faceCropperSizeScale ? faceCropperSizeScale.value : 'percentile';
+
+    const stops = FC_GRADIENT_PRESETS[presetKey] || FC_GRADIENT_PRESETS.traffic;
+    const orderedStops = reverse ? [...stops].reverse() : stops;
+    faceCropperGradientBar.style.background = `linear-gradient(90deg, ${orderedStops.join(', ')})`;
+
+    if (faceCropperSizeScaleHint) {
+        faceCropperSizeScaleHint.textContent = FC_SCALE_HINTS[scaleMode] || FC_SCALE_HINTS.percentile;
+    }
+
+    const samples = [
+        { label: 'ARCH / +4 / 60px', t: 0 },
+        { label: '140px', t: 0.35 },
+        { label: '220px', t: 0.65 },
+        { label: 'LIB / +0 / 420px', t: 1 }
+    ];
+    faceCropperGradientSamples.innerHTML = samples
+        .map((s) => `<span class="fc-sample-badge" style="color:${fcSampleGradient(s.t, presetKey, reverse)}">${s.label}</span>`)
+        .join('');
+}
 const enableDateSearch = document.getElementById('enableDateSearch');
 const enableUpButton = document.getElementById('enableUpButton');
 const enableDeleteShortcut = document.getElementById('enableDeleteShortcut');
@@ -182,6 +247,9 @@ const checkableInputs = [
     enableKmlExport,
     enableFaceTags,
     enableFaceCropper,
+    faceCropperGradientPreset,
+    faceCropperGradientReverse,
+    faceCropperSizeScale,
     faceTagsClickableFaces,
     faceTagsOpenInNewTab,
     faceTagsShowRemoveOnTag,
@@ -464,6 +532,9 @@ function restoreOptions() {
         if (enableKmlExport) enableKmlExport.checked = items.enableKmlExport !== false;
         if (enableFaceTags) enableFaceTags.checked = items.enableFaceTags !== false;
         if (enableFaceCropper) enableFaceCropper.checked = items.enableFaceCropper !== false;
+        if (faceCropperGradientPreset) faceCropperGradientPreset.value = items.faceCropperGradientPreset || 'traffic';
+        if (faceCropperGradientReverse) faceCropperGradientReverse.checked = items.faceCropperGradientReverse === true;
+        if (faceCropperSizeScale) faceCropperSizeScale.value = items.faceCropperSizeScale || 'percentile';
         if (faceTagsClickableFaces) faceTagsClickableFaces.checked = items.faceTagsClickableFaces !== false;
         if (faceTagsOpenInNewTab) faceTagsOpenInNewTab.checked = items.faceTagsOpenInNewTab === true;
         if (faceTagsColoringMode) faceTagsColoringMode.value = items.faceTagsColoringMode || 'single';
@@ -623,6 +694,7 @@ function updateUI() {
 
     // 5. Update options page accent colors dynamically
     applyOptionsTheme();
+    updateFaceCropperGradientPreview();
 
     // 6. Update Face Tags dependent controls and live preview
     updateFaceTagsUI();
@@ -1167,6 +1239,9 @@ function saveOptions() {
         faceTagsShowRemoveInToolbar: faceTagsShowRemoveInToolbar ? faceTagsShowRemoveInToolbar.checked : false,
         faceTagsRemoveConfirm: faceTagsRemoveConfirm ? faceTagsRemoveConfirm.checked : true,
         enableFaceCropper: enableFaceCropper ? enableFaceCropper.checked : true,
+        faceCropperGradientPreset: faceCropperGradientPreset ? faceCropperGradientPreset.value : 'traffic',
+        faceCropperGradientReverse: faceCropperGradientReverse ? faceCropperGradientReverse.checked : false,
+        faceCropperSizeScale: faceCropperSizeScale ? faceCropperSizeScale.value : 'percentile',
         enableDateSearch: enableDateSearch ? enableDateSearch.checked : true,
         enableUpButton: enableUpButton ? enableUpButton.checked : true,
         enableDeleteShortcut: enableDeleteShortcut ? enableDeleteShortcut.checked : true,

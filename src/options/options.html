@@ -486,6 +486,46 @@
                 <p class="card-description">
                     Adds a toolbar button on <b>People &amp; Pets</b> (<code>/people</code>) to select clusters, extract face bounding boxes locally (saved in IndexedDB), compare crops in grid or row view, and remove wrong-person matches in one click.
                 </p>
+
+                <!-- Nested Sub-settings for Face Cropper -->
+                <div class="nested-settings" id="face-cropper-sub-section">
+                    <div class="ft-group-title">Badge Color Gradient</div>
+                    <div class="fc-opt-grid">
+                        <div class="ft-setting-row">
+                            <label class="ft-setting-label" for="faceCropperGradientPreset">Gradient preset</label>
+                            <select id="faceCropperGradientPreset" class="ft-select">
+                                <option value="traffic">Traffic (Red → Yellow → Green)</option>
+                                <option value="viridis">Viridis (Purple → Teal → Yellow)</option>
+                                <option value="ocean">Ocean (Blue → Cyan → Emerald)</option>
+                                <option value="thermal">Thermal (Purple → Magenta → Orange → Yellow)</option>
+                                <option value="sunset">Sunset (Crimson → Coral → Gold)</option>
+                            </select>
+                        </div>
+
+                        <div class="ft-setting-row">
+                            <label class="ft-setting-label" for="faceCropperSizeScale">Size badge scaling (px)</label>
+                            <select id="faceCropperSizeScale" class="ft-select">
+                                <option value="percentile">Percentile p5–p95 (Recommended)</option>
+                                <option value="sqrt">Square root (Balanced curve)</option>
+                                <option value="linear">Linear (Exact min–max)</option>
+                            </select>
+                            <span class="fc-scale-hint" id="faceCropperSizeScaleHint">Ignores extreme outliers (5% smallest / 5% largest) so typical faces use the full color range.</span>
+                        </div>
+                    </div>
+
+                    <div class="nested-row fc-reverse-row">
+                        <label class="custom-checkbox">
+                            <input type="checkbox" id="faceCropperGradientReverse">
+                            <span class="checkbox-box"></span>
+                            <span class="checkbox-text">Reverse gradient direction</span>
+                        </label>
+                    </div>
+
+                    <div class="fc-gradient-preview-wrap">
+                        <div class="fc-gradient-bar" id="faceCropperGradientBar"></div>
+                        <div class="fc-gradient-samples" id="faceCropperGradientSamples"></div>
+                    </div>
+                </div>
             </section>
 
             <!-- 6. Date Search & Picker -->

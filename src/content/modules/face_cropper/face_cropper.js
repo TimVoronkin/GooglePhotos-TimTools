@@ -31,19 +31,52 @@ window.TimTools.Modules = window.TimTools.Modules || {};
     const GRID_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 4h7v7H4V4zm9 0h7v7h-7V4zM4 13h7v7H4v-7zm9 0h7v7h-7v-7z"/></svg>`;
     const TABLE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5h18v4H3V5zm0 6h18v4H3v-4zm0 6h18v2H3v-2z"/></svg>`;
     const SWAP_VERT_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>`;
+    const SWAP_HORIZ_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/></svg>`;
     const REFRESH_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>`;
     const CHEVRON_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>`;
-    const DELETE_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`;
+    const DELETE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" aria-hidden="true" fill="currentColor"><path d="M280-120q-33 0-56.5-23.5T200-200v-520h-40v-80h200v-40h240v40h200v80h-40v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM360-280h80v-360h-80v360Zm160 0h80v-360h-80v360ZM280-720v520-520Z"/></svg>`;
+    const EDIT_SVG = `<svg viewBox="0 -960 960 960" aria-hidden="true" fill="currentColor"><path d="M200-200h57l391-391-57-57-391 391v57Zm-80 80v-170l528-527q12-11 26.5-17t30.5-6q16 0 31 6t26 18l55 56q12 11 17.5 26t5.5 30q0 16-5.5 30.5T817-647L290-120H120Zm640-584-56-56 56 56Zm-141 85-28-29 57 57-29-28Z"/></svg>`;
+    const ARCHIVE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12,18l4-4l-1.4-1.4L13,14.2V10H11v4.2L9.4,12.6L8,14l4,4ZM5,8V19H19V8H5ZM5,21q-0.83,0-1.41-0.59T3,19V6.52Q3,6.18 3.11,5.85t0.34-0.6L4.7,3.72Q4.98,3.38 5.39,3.19T6.25,3h11.5q0.45,0 0.86,0.19T19.3,3.72l1.25,1.53q0.23,0.27 0.34,0.6Q21,6.18 21,6.52V19q0,0.82-0.59,1.41T19,21H5ZM5.4,6H18.6L17.75,5H6.25L5.4,6ZM12,13.5Z"/></svg>`;
+    const UNARCHIVE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12,10L8,14l1.4,1.4L11,13.8V18h2V13.8l1.6,1.6L16,14l-4-4ZM5,8V19H19V8H5ZM5,21q-0.83,0-1.41-0.59T3,19V6.52Q3,6.18 3.11,5.85t0.34-0.6L4.7,3.72Q4.98,3.38 5.39,3.19T6.25,3h11.5q0.45,0 0.86,0.19T19.3,3.72l1.25,1.53q0.23,0.27 0.34,0.6Q21,6.18 21,6.52V19q0,0.82-0.59,1.41T19,21H5ZM5.4,6H18.6L17.75,5H6.25L5.4,6ZM12,13.5Z"/></svg>`;
+    const ADD_ALBUM_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6,22q-0.82,0-1.41-0.59T4,20V4Q4,3.17 4.59,2.59T6,2H18q0.82,0 1.41,0.59T20,4V20q0,0.82-0.59,1.41T18,22H6Zm0-2H18V4H16v7L13.5,9.5L11,11V4H6V20Zm1-2H17l-3.38-4.5L11,17L9.38,14.83L7,18ZM6,20V4V20Zm5-9l2.5-1.5L16,11L13.5,9.5L11,11Z"/></svg>`;
+    const COLLAPSE_ALL_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7.41 18.59L8.83 20 12 16.83 15.17 20l1.41-1.41L12 14l-4.59 4.59zm9.18-13.18L15.17 4 12 7.17 8.83 4 7.41 5.41 12 10l4.59-4.59z"/></svg>`;
+    const EXPAND_ALL_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z"/></svg>`;
+
+    const GRADIENT_PRESETS = {
+        traffic: ['#FF5252', '#FFD600', '#66BB6A'],
+        viridis: ['#7B52AB', '#3B82A6', '#21A68D', '#8ED156', '#FDE725'],
+        ocean: ['#5C7CFA', '#38BDF8', '#22D3EE', '#34D399'],
+        thermal: ['#7E57C2', '#EC407A', '#FF7043', '#FFEE58'],
+        sunset: ['#E53935', '#FF7043', '#FFB74D', '#FFE082']
+    };
+
+    function sampleGradientColor(t, presetKey = 'traffic', reverse = false) {
+        const stops = GRADIENT_PRESETS[presetKey] || GRADIENT_PRESETS.traffic;
+        let x = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 0.5;
+        if (reverse) x = 1 - x;
+        if (stops.length === 1) return stops[0];
+        const scaled = x * (stops.length - 1);
+        const idx = Math.min(stops.length - 2, Math.floor(scaled));
+        const frac = scaled - idx;
+        const parse = (hex) => {
+            const c = hex.replace('#', '');
+            return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
+        };
+        const a = parse(stops[idx]);
+        const b = parse(stops[idx + 1]);
+        return `rgb(${Math.round(a[0] + (b[0] - a[0]) * frac)}, ${Math.round(a[1] + (b[1] - a[1]) * frac)}, ${Math.round(a[2] + (b[2] - a[2]) * frac)})`;
+    }
 
     const DEFAULT_VIEW_SETTINGS = {
         marginPct: 20,
         cardSize: 140,
         viewMode: 'grid',       // 'grid' | 'table'
         dupeMode: 'separate',   // 'separate' | 'grouped' | 'largest' | 'smallest'
-        badgeMode: 'size',      // 'none' | 'size' | 'date' | 'datetime' | 'otherPeople' | 'samePersonDupes' | 'fileFormat'
+        badgeMode: 'size',      // 'none' | 'size' | 'date' | 'datetime' | 'otherPeople' | 'samePersonDupes' | 'fileFormat' | 'archive'
+        hideArchived: false,
         sortPeople: 'count',    // 'name' | 'count' | 'latest' | 'avgSize'
         sortPeopleDir: 'desc',  // 'asc' | 'desc'
-        sortPhotos: 'date',     // 'date' | 'height' | 'width' | 'area' | 'photoRes'
+        sortPhotos: 'date',     // 'date' | 'height' | 'otherPeople' | 'sameFace'
         sortPhotosDir: 'desc'   // 'asc' | 'desc'
     };
 
@@ -64,19 +97,19 @@ window.TimTools.Modules = window.TimTools.Modules || {};
     const SORT_PHOTOS_OPTIONS = [
         { value: 'date', label: 'Date' },
         { value: 'height', label: 'Height (px)' },
-        { value: 'width', label: 'Width (px)' },
-        { value: 'area', label: 'Area (px²)' },
-        { value: 'photoRes', label: 'Photo res' }
+        { value: 'otherPeople', label: 'Other people' },
+        { value: 'sameFace', label: 'Same face' }
     ];
 
     const BADGE_OPTIONS = [
         { value: 'none', label: 'None' },
-        { value: 'size', label: 'Size (px)' },
+        { value: 'size', label: 'Height (px)' },
         { value: 'date', label: 'DD.MM.YYYY' },
         { value: 'datetime', label: 'hh:mm DD.MM.YYYY' },
         { value: 'otherPeople', label: 'Other people' },
         { value: 'samePersonDupes', label: 'Same face (+N)' },
-        { value: 'fileFormat', label: 'File format' }
+        { value: 'fileFormat', label: 'File format' },
+        { value: 'archive', label: 'Archive status' }
     ];
 
     function extractFileExtension(fileName) {
@@ -196,7 +229,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         const maxPhoto = Math.max(1, photoW, photoH);
         const ratio = maxCrop / maxPhoto;
         // Request larger resolution when face occupies a small fraction of the original photo
-        const target = ratio < 0.12 ? 2048 : (ratio < 0.22 ? 1600 : 1200);
+        const target = ratio < 0.12 ? 1600 : (ratio < 0.24 ? 1200 : 900);
         return `${clean}=s${target}-no${getAuthUserParam()}`;
     }
 
@@ -336,10 +369,18 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _initialized: false,
         _enabled: true,
         _confirmRemove: true,
+        _gradientPreset: 'traffic',
+        _gradientReverse: false,
+        _sizeScale: 'percentile',
         _observer: null,
         _intervalId: null,
         _lastUrl: '',
         _mutationRafId: null,
+        _syncChannel: null,
+        _lastSyncEventTs: 0,
+        _lastAutoSyncAt: 0,
+        _isSyncing: false,
+        _openedClustersPendingSync: new Set(),
 
         // /people selection mode state
         _isSelectMode: false,
@@ -363,11 +404,27 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
         // Viewer state
         _viewerEl: null,
-        _viewerPeople: [],         // [{ clusterId, name, avatarUrl, photoCount, lastTs }]
-        _viewerFaces: [],          // [{ id, clusterId, mediaKey, dedupKey, baseUrl, photoW, photoH, timestampMs, tzOffsetMs, bbox, facePxW, facePxH }]
+        _viewerPeople: [],         // [{ clusterId, name, avatarUrl, entityId, accountPair, photoCount, lastTs }]
+        _viewerFaces: [],          // [{ id, clusterId, mediaKey, dedupKey, baseUrl, photoW, photoH, timestampMs, tzOffsetMs, bbox, facePxW, facePxH, isArchived }]
         _viewSettings: { ...DEFAULT_VIEW_SETTINGS },
         _collapsedPeople: new Set(),
         _activeConfirmEl: null,
+        _preparedRows: [],         // cached sorted/grouped/filtered rows
+        _badgeStats: null,         // cached gradient bounds
+        _sameCountMap: new Map(),
+        _urlPrefixCache: new Map(),
+        _vScrollRafId: null,
+        _gridObserver: null,
+        _rowVirtualizers: new Map(), // clusterId -> { render }
+
+        // Batch face selection inside viewer
+        _selectedFaceKeys: new Set(), // Set of `${clusterId}|${mediaKey}`
+        _lastSelectedFaceRef: null,   // { clusterId, mediaKey }
+        _albumSort: 'recent',         // 'recent' | 'modified' | 'title'
+        _albumSortDir: 'desc',        // 'asc' | 'desc'
+        _sizeResizeRafId: null,
+        _peopleOrderIds: [],          // frozen vertical cluster order until user re-sorts or refreshes
+        _unnamedColor: '#FF5252',
 
         init: async function () {
             if (this._initialized) return;
@@ -380,15 +437,50 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             if (chrome.storage && chrome.storage.onChanged) {
                 chrome.storage.onChanged.addListener((changes, area) => {
                     if (area === 'sync') {
+                        const gradientChanged = Boolean(
+                            changes.faceCropperGradientPreset
+                            || changes.faceCropperGradientReverse
+                            || changes.faceCropperSizeScale
+                        );
+                        const unnamedColorChanged = Boolean(changes.faceTagsStatusUnnamedColor);
                         this.loadSettings().then(() => {
                             this.syncPeopleToolbarButton();
                             if (!this._enabled && this._isSelectMode) {
                                 this.exitSelectionMode();
                             }
+                            if (gradientChanged && this._viewerEl) {
+                                this.recomputeBadgeStats();
+                                this.updateLiveBadges();
+                            }
+                            if (unnamedColorChanged && this._viewerEl) {
+                                this.renderViewerBody();
+                            }
                         });
+                    } else if (area === 'local' && changes.gp_timtools_face_sync_event) {
+                        this.handleCrossTabSyncEvent(changes.gp_timtools_face_sync_event.newValue);
                     }
                 });
             }
+
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    this._syncChannel = new BroadcastChannel('gp_timtools_face_sync');
+                    this._syncChannel.addEventListener('message', (e) => {
+                        this.handleCrossTabSyncEvent(e.data);
+                    });
+                }
+            } catch (_) {
+                // Ignore BroadcastChannel errors
+            }
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && this._viewerEl && !this._isScanning && !this._isSyncing) {
+                    const elapsed = Date.now() - this._lastAutoSyncAt;
+                    if (elapsed > 8000) {
+                        this.syncViewerData({ full: false, silent: true });
+                    }
+                }
+            });
 
             this._lastUrl = window.location.href;
             this._observer = new MutationObserver((records) => {
@@ -437,9 +529,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         loadSettings: async function () {
             if (window.TimTools && window.TimTools.Settings) {
                 try {
-                    const s = await window.TimTools.Settings.get(['enableFaceCropper', 'faceTagsRemoveConfirm']);
+                    const s = await window.TimTools.Settings.get([
+                        'enableFaceCropper',
+                        'faceTagsRemoveConfirm',
+                        'faceTagsStatusUnnamedColor',
+                        'faceCropperGradientPreset',
+                        'faceCropperGradientReverse',
+                        'faceCropperSizeScale'
+                    ]);
                     this._enabled = s.enableFaceCropper !== false;
                     this._confirmRemove = s.faceTagsRemoveConfirm !== false;
+                    this._unnamedColor = s.faceTagsStatusUnnamedColor || '#FF5252';
+                    this._gradientPreset = s.faceCropperGradientPreset || 'traffic';
+                    this._gradientReverse = s.faceCropperGradientReverse === true;
+                    this._sizeScale = s.faceCropperSizeScale || 'percentile';
                 } catch (err) {
                     logger.warn('Failed to load settings:', err);
                 }
@@ -817,13 +920,17 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         const lastTs = typeof meta[2] === 'number' ? meta[2] : 0;
                         const approxCount = typeof meta[3] === 'number' ? meta[3] : 0;
                         const rawName = typeof meta[5] === 'string' ? meta[5].trim() : '';
+                        const accountPair = Array.isArray(entry?.[0]?.[1]) ? entry[0][1] : null;
+                        const entityId = typeof entry?.[4]?.[0]?.[0] === 'string' ? entry[4][0][0] : null;
                         list.push({
                             clusterId,
                             name: rawName,
                             avatarBaseUrl,
                             avatarUrl: formatAvatarUrl(avatarBaseUrl, 128),
                             approxCount,
-                            lastTs
+                            lastTs,
+                            accountPair,
+                            entityId
                         });
                     }
                     const nextToken = typeof resp?.[0] === 'string' && resp[0] ? resp[0] : null;
@@ -836,12 +943,15 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     this._peopleMap = new Map(list.map((p) => [p.clusterId, p]));
                     this._peopleLoadedFromApi = true;
                     logger.log(`Loaded ${list.length} people clusters via yQelMe`);
+                    return true;
                 } else {
                     logger.warn('yQelMe returned 0 clusters; keeping DOM fallback.');
+                    return false;
                 }
             } catch (err) {
                 logger.error('Failed to fetch /people clusters via yQelMe:', err);
                 this.showToast(`Failed to load people list: ${err.message || err}`, true);
+                return false;
             } finally {
                 this._loadingPeople = false;
                 this.updateSelectionBar();
@@ -1171,7 +1281,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         photoH: height,
                         timestampMs: typeof entry?.[2] === 'number' ? entry[2] : 0,
                         dedupKey: typeof entry?.[3] === 'string' ? entry[3] : null,
-                        tzOffsetMs: typeof entry?.[4] === 'number' ? entry[4] : 0
+                        tzOffsetMs: typeof entry?.[4] === 'number' ? entry[4] : 0,
+                        isArchived: entry?.[13] === true
                     });
                 }
                 const nextToken = typeof resp?.[1] === 'string' && resp[1] ? resp[1] : null;
@@ -1375,6 +1486,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         name: person.name || '',
                         avatarBaseUrl: person.avatarBaseUrl || '',
                         avatarUrl: person.avatarUrl || '',
+                        accountPair: person.accountPair || null,
+                        entityId: person.entityId || null,
                         photoCount: items.length,
                         lastTs: latestTs
                     });
@@ -1389,7 +1502,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                             const reused = cachedFacesByClusterMedia.get(cacheKey).map((f) => ({
                                 ...f,
                                 baseUrl: it.baseUrl, // keep fresh URL from EzkLib
-                                dedupKey: it.dedupKey || f.dedupKey
+                                dedupKey: it.dedupKey || f.dedupKey,
+                                isArchived: Boolean(it.isArchived)
                             }));
                             allFaces.push(...reused);
                             pendingSaveBatch.push(...reused);
@@ -1448,7 +1562,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                                     facePxW,
                                     facePxH,
                                     otherPeopleCount: parsed.otherPeopleCount || 0,
-                                    fileExt: parsed.fileExt || ''
+                                    fileExt: parsed.fileExt || '',
+                                    isArchived: Boolean(it.isArchived)
                                 };
                                 allFaces.push(record);
                                 pendingSaveBatch.push(record);
@@ -1656,19 +1771,23 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         sortFacesList: function (faces) {
             const mode = this._viewSettings.sortPhotos || 'date';
             const dir = this._viewSettings.sortPhotosDir === 'asc' ? 1 : -1;
+            const sameMap = this._sameCountMap;
             const copy = [...faces];
             copy.sort((a, b) => {
                 let cmp = 0;
-                if (mode === 'date') {
-                    cmp = (a.timestampMs || 0) - (b.timestampMs || 0);
-                } else if (mode === 'height') {
+                if (mode === 'height') {
                     cmp = (a.facePxH || 0) - (b.facePxH || 0);
-                } else if (mode === 'width') {
-                    cmp = (a.facePxW || 0) - (b.facePxW || 0);
-                } else if (mode === 'area') {
-                    cmp = (a.facePxW * a.facePxH) - (b.facePxW * b.facePxH);
-                } else if (mode === 'photoRes') {
-                    cmp = (a.photoW * a.photoH) - (b.photoW * b.photoH);
+                } else if (mode === 'otherPeople') {
+                    cmp = (a.otherPeopleCount || 0) - (b.otherPeopleCount || 0);
+                } else if (mode === 'sameFace') {
+                    const sa = sameMap ? (sameMap.get(`${a.clusterId}|${a.mediaKey}`) || 1) : 1;
+                    const sb = sameMap ? (sameMap.get(`${b.clusterId}|${b.mediaKey}`) || 1) : 1;
+                    cmp = sa - sb;
+                } else {
+                    cmp = (a.timestampMs || 0) - (b.timestampMs || 0);
+                }
+                if (cmp === 0) {
+                    cmp = (a.timestampMs || 0) - (b.timestampMs || 0);
                 }
                 return cmp * dir;
             });
@@ -1732,32 +1851,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             });
         },
 
-        getBadgeInfo: function (face, sameCountMap) {
-            const mode = this._viewSettings.badgeMode || 'size';
-            if (mode === 'none') return { text: '', className: '' };
-            if (mode === 'date') {
-                return { text: formatDateDMY(face.timestampMs, face.tzOffsetMs), className: '' };
-            }
-            if (mode === 'datetime') {
-                return { text: formatTimeDateDMY(face.timestampMs, face.tzOffsetMs), className: '' };
-            }
-            if (mode === 'otherPeople') {
-                const n = typeof face.otherPeopleCount === 'number' ? face.otherPeopleCount : null;
-                if (n === null) return { text: '?', className: '' };
-                return { text: `+${n}`, className: n > 0 ? 'has-others' : 'is-solo' };
-            }
-            if (mode === 'samePersonDupes') {
-                const total = sameCountMap ? (sameCountMap.get(`${face.clusterId}|${face.mediaKey}`) || 1) : 1;
-                const extra = Math.max(0, total - 1);
-                return { text: `+${extra}`, className: extra > 0 ? 'has-dupes' : 'is-solo' };
-            }
-            if (mode === 'fileFormat') {
-                return { text: face.fileExt || '—', className: 'is-format' };
-            }
-            const tier = getResolutionTier(face.facePxW);
-            return { text: `${face.facePxW}px`, className: `tier-${tier}` };
-        },
-
+        // ── Universal Badge Gradient Engine ──────────────────────────
         buildSamePersonCountMap: function () {
             const map = new Map();
             for (const f of this._viewerFaces) {
@@ -1767,33 +1861,323 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return map;
         },
 
+        recomputeBadgeStats: function () {
+            const faces = this._viewerFaces;
+            const sameMap = this.buildSamePersonCountMap();
+            this._sameCountMap = sameMap;
+
+            const widths = [];
+            let minTs = Infinity;
+            let maxTs = -Infinity;
+            let maxOthers = 0;
+            let maxSame = 0;
+            const extCounts = new Map();
+
+            for (const f of faces) {
+                const h = Number(f.facePxH) || 0;
+                if (h > 0) widths.push(h);
+                const ts = Number(f.timestampMs) || 0;
+                if (ts > 0) {
+                    if (ts < minTs) minTs = ts;
+                    if (ts > maxTs) maxTs = ts;
+                }
+                const oth = Number(f.otherPeopleCount) || 0;
+                if (oth > maxOthers) maxOthers = oth;
+                const extra = Math.max(0, (sameMap.get(`${f.clusterId}|${f.mediaKey}`) || 1) - 1);
+                if (extra > maxSame) maxSame = extra;
+                if (f.fileExt) {
+                    extCounts.set(f.fileExt, (extCounts.get(f.fileExt) || 0) + 1);
+                }
+            }
+
+            widths.sort((a, b) => a - b);
+            const minW = widths.length > 0 ? widths[0] : 0;
+            const maxW = widths.length > 0 ? widths[widths.length - 1] : 1;
+            const p5 = widths.length > 0 ? widths[Math.floor((widths.length - 1) * 0.05)] : minW;
+            const p95 = widths.length > 0 ? widths[Math.floor((widths.length - 1) * 0.95)] : maxW;
+
+            // Sort unique formats by frequency descending: most common -> 1 (green), rarest -> 0 (red)
+            const sortedExts = Array.from(extCounts.entries())
+                .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+                .map((e) => e[0]);
+            const extTMap = new Map();
+            if (sortedExts.length === 1) {
+                extTMap.set(sortedExts[0], 1);
+            } else {
+                sortedExts.forEach((ext, i) => {
+                    extTMap.set(ext, 1 - (i / (sortedExts.length - 1)));
+                });
+            }
+
+            this._badgeStats = {
+                minW,
+                maxW,
+                p5,
+                p95: Math.max(p5 + 1, p95),
+                minTs: Number.isFinite(minTs) ? minTs : 0,
+                maxTs: Number.isFinite(maxTs) ? maxTs : 0,
+                maxOthers,
+                maxSame,
+                extTMap
+            };
+        },
+
+        computeSizeGradientT: function (px) {
+            const st = this._badgeStats;
+            if (!st) return 0.5;
+            const mode = this._sizeScale || 'percentile';
+            const val = Math.max(0, Number(px) || 0);
+            if (mode === 'linear') {
+                const span = Math.max(1, st.maxW - st.minW);
+                return Math.max(0, Math.min(1, (val - st.minW) / span));
+            }
+            if (mode === 'sqrt') {
+                const sMin = Math.sqrt(Math.max(0, st.minW));
+                const sMax = Math.sqrt(Math.max(1, st.maxW));
+                return Math.max(0, Math.min(1, (Math.sqrt(val) - sMin) / Math.max(0.001, sMax - sMin)));
+            }
+            // 'percentile' (p5–p95)
+            const span = Math.max(1, st.p95 - st.p5);
+            return Math.max(0, Math.min(1, (val - st.p5) / span));
+        },
+
+        getBadgeInfo: function (face, sameCountMap) {
+            const mode = this._viewSettings.badgeMode || 'size';
+            if (mode === 'none') return { text: '', color: '' };
+
+            const st = this._badgeStats;
+            const preset = this._gradientPreset || 'traffic';
+            const rev = Boolean(this._gradientReverse);
+
+            if (mode === 'date' || mode === 'datetime') {
+                const text = mode === 'date'
+                    ? formatDateDMY(face.timestampMs, face.tzOffsetMs)
+                    : formatTimeDateDMY(face.timestampMs, face.tzOffsetMs);
+                let t = 0.5;
+                if (st && st.maxTs > st.minTs && face.timestampMs > 0) {
+                    t = (face.timestampMs - st.minTs) / (st.maxTs - st.minTs);
+                } else if (face.timestampMs > 0) {
+                    t = 1;
+                }
+                return { text, color: sampleGradientColor(t, preset, rev) };
+            }
+            if (mode === 'otherPeople') {
+                const n = typeof face.otherPeopleCount === 'number' ? face.otherPeopleCount : null;
+                if (n === null) return { text: '?', color: '#9aa0a6' };
+                const t = (st && st.maxOthers > 0) ? (1 - (n / st.maxOthers)) : 1;
+                return { text: `+${n}`, color: sampleGradientColor(t, preset, rev) };
+            }
+            if (mode === 'samePersonDupes') {
+                const sm = sameCountMap || this._sameCountMap;
+                const total = sm ? (sm.get(`${face.clusterId}|${face.mediaKey}`) || 1) : 1;
+                const extra = Math.max(0, total - 1);
+                const t = (st && st.maxSame > 0) ? (1 - (extra / st.maxSame)) : 1;
+                return { text: `+${extra}`, color: sampleGradientColor(t, preset, rev) };
+            }
+            if (mode === 'fileFormat') {
+                const ext = face.fileExt || '';
+                if (!ext) return { text: '—', color: '#9aa0a6' };
+                const t = st && st.extTMap.has(ext) ? st.extTMap.get(ext) : 0.5;
+                return { text: ext, color: sampleGradientColor(t, preset, rev) };
+            }
+            if (mode === 'archive') {
+                const archived = Boolean(face.isArchived);
+                return {
+                    text: archived ? 'ARCH' : 'LIB',
+                    color: sampleGradientColor(archived ? 0 : 1, preset, rev)
+                };
+            }
+            // 'size' -> displays face Height (px)
+            const h = Number(face.facePxH) || 0;
+            const t = this.computeSizeGradientT(h);
+            return { text: `${h}px`, color: sampleGradientColor(t, preset, rev) };
+        },
+
         updateLiveBadges: function () {
             if (!this._viewerEl) return;
             const byId = new Map(this._viewerFaces.map((f) => [f.id, f]));
-            const sameMap = this.buildSamePersonCountMap();
             const badgeNodes = this._viewerEl.querySelectorAll('.gp-fc-card[data-face-id], .gp-fc-group-slot[data-face-id]');
             for (const node of badgeNodes) {
                 const face = byId.get(node.getAttribute('data-face-id'));
                 if (!face) continue;
-                const info = this.getBadgeInfo(face, sameMap);
+                const info = this.getBadgeInfo(face, this._sameCountMap);
                 let badge = node.querySelector(':scope > .gp-fc-res-badge');
                 if (!info.text) {
                     if (badge) badge.style.display = 'none';
                 } else {
                     if (!badge) {
                         badge = document.createElement('span');
+                        badge.className = 'gp-fc-res-badge';
                         node.appendChild(badge);
                     }
-                    badge.className = `gp-fc-res-badge ${info.className}`.trim();
                     badge.textContent = info.text;
+                    badge.style.color = info.color || '';
                     badge.style.display = '';
                 }
             }
         },
 
+        // ── Cross-Tab Sync (BroadcastChannel + visibilitychange + Full Refresh) ──
+        handleCrossTabSyncEvent: function (evt) {
+            if (!evt || evt.type !== 'FACES_REMOVED' || !evt.clusterId || !Array.isArray(evt.mediaKeys)) return;
+            if (evt.ts && evt.ts <= this._lastSyncEventTs) return;
+            this._lastSyncEventTs = evt.ts || Date.now();
+            if (!this._viewerEl) return;
+
+            const mkSet = new Set(evt.mediaKeys);
+            const toDelete = this._viewerFaces
+                .filter((f) => f.clusterId === evt.clusterId && mkSet.has(f.mediaKey))
+                .map((f) => f.id);
+            if (toDelete.length === 0) return;
+
+            const delSet = new Set(toDelete);
+            this._viewerFaces = this._viewerFaces.filter((f) => !delSet.has(f.id));
+            CropperDB.deleteFaceRecords(toDelete).catch(() => {});
+            this.persistViewSettings();
+            this.refreshSavedSummary();
+            this.renderViewerBody();
+        },
+
+        syncViewerData: async function ({ full = false, silent = false } = {}) {
+            if (this._isSyncing || !this._viewerEl) return;
+            this._isSyncing = true;
+            this._lastAutoSyncAt = Date.now();
+
+            const refreshBtn = this._viewerEl.querySelector('#gpFcRefreshUrls');
+            if (refreshBtn) {
+                refreshBtn.classList.add('is-loading');
+                refreshBtn.innerHTML = SPINNER_SVG;
+            }
+
+            try {
+                // 1. Always refresh /people metadata via yQelMe (names, avatars, entityIds, deleted/merged clusters)
+                await this.loadAllPeopleClusters();
+                let peopleChanged = false;
+                const aliveIds = new Set();
+                if (this._peopleLoadedFromApi && this._peopleMap.size > 0) {
+                    const nextPeople = [];
+                    for (const p of this._viewerPeople) {
+                        const fresh = this._peopleMap.get(p.clusterId);
+                        if (!fresh) {
+                            // Cluster merged or deleted in Google Photos
+                            peopleChanged = true;
+                            continue;
+                        }
+                        if (fresh.name !== p.name || fresh.avatarBaseUrl !== p.avatarBaseUrl || fresh.entityId !== p.entityId) {
+                            peopleChanged = true;
+                        }
+                        aliveIds.add(p.clusterId);
+                        nextPeople.push({
+                            ...p,
+                            name: fresh.name,
+                            avatarBaseUrl: fresh.avatarBaseUrl || p.avatarBaseUrl,
+                            avatarUrl: fresh.avatarUrl || p.avatarUrl,
+                            accountPair: fresh.accountPair || p.accountPair,
+                            entityId: fresh.entityId || p.entityId
+                        });
+                    }
+                    if (nextPeople.length !== this._viewerPeople.length) {
+                        this._viewerPeople = nextPeople;
+                        const removeFaceIds = this._viewerFaces
+                            .filter((f) => !aliveIds.has(f.clusterId))
+                            .map((f) => f.id);
+                        if (removeFaceIds.length > 0) {
+                            const rmSet = new Set(removeFaceIds);
+                            this._viewerFaces = this._viewerFaces.filter((f) => !rmSet.has(f.id));
+                            await CropperDB.deleteFaceRecords(removeFaceIds).catch(() => {});
+                        }
+                    } else {
+                        this._viewerPeople = nextPeople;
+                    }
+                }
+
+                // 2. Refresh cluster items via EzkLib (all people on full refresh, only opened clusters on auto-sync)
+                const targets = full
+                    ? this._viewerPeople.map((p) => p.clusterId)
+                    : Array.from(this._openedClustersPendingSync).filter((cid) => this._viewerPeople.some((p) => p.clusterId === cid));
+
+                let removedTotal = 0;
+                let updatedTotal = 0;
+                const updatedRecords = [];
+                const removedIds = [];
+
+                for (const cid of targets) {
+                    try {
+                        const { items } = await this.fetchClusterMediaItems(cid);
+                        const byMk = new Map(items.map((it) => [it.mediaKey, it]));
+                        for (const f of this._viewerFaces) {
+                            if (f.clusterId !== cid) continue;
+                            const fresh = byMk.get(f.mediaKey);
+                            if (!fresh) {
+                                removedIds.push(f.id);
+                            } else if (fresh.baseUrl !== f.baseUrl || Boolean(fresh.isArchived) !== Boolean(f.isArchived)) {
+                                f.baseUrl = fresh.baseUrl;
+                                f.isArchived = Boolean(fresh.isArchived);
+                                if (fresh.dedupKey) f.dedupKey = fresh.dedupKey;
+                                updatedRecords.push(f);
+                            }
+                        }
+                        this._openedClustersPendingSync.delete(cid);
+                    } catch (err) {
+                        logger.warn(`Sync EzkLib failed for [${cid}]:`, err);
+                    }
+                    await new Promise((r) => setTimeout(r, 40));
+                }
+
+                if (removedIds.length > 0) {
+                    const rmSet = new Set(removedIds);
+                    this._viewerFaces = this._viewerFaces.filter((f) => !rmSet.has(f.id));
+                    removedTotal = removedIds.length;
+                    await CropperDB.deleteFaceRecords(removedIds).catch(() => {});
+                }
+                if (updatedRecords.length > 0) {
+                    updatedTotal = updatedRecords.length;
+                    await CropperDB.putFaces(updatedRecords).catch(() => {});
+                }
+
+                if (full || peopleChanged || removedTotal > 0 || updatedTotal > 0) {
+                    await CropperDB.saveSnapshot({
+                        savedAt: Date.now(),
+                        faceCount: this._viewerFaces.length,
+                        people: this._viewerPeople,
+                        settings: { ...this._viewSettings }
+                    }).catch(() => {});
+                    await this.refreshSavedSummary();
+                    this.syncPeopleToolbarButton();
+                    this.renderViewerBody({ resortPeople: full });
+                }
+
+                if (!silent) {
+                    const parts = [];
+                    if (peopleChanged) parts.push('people updated');
+                    if (updatedTotal > 0) parts.push(`${updatedTotal} updated`);
+                    if (removedTotal > 0) parts.push(`${removedTotal} removed`);
+                    this.showToast(parts.length > 0 ? `Synced: ${parts.join(', ')}` : 'Everything is up to date');
+                }
+            } catch (err) {
+                logger.error('Sync failed:', err);
+                if (!silent) {
+                    this.showToast(`Sync failed: ${err.message || err}`, true);
+                }
+            } finally {
+                this._isSyncing = false;
+                if (refreshBtn && document.body.contains(refreshBtn)) {
+                    refreshBtn.classList.remove('is-loading');
+                    refreshBtn.innerHTML = REFRESH_SVG;
+                }
+            }
+        },
+
+        // ── Viewer Open / Toolbar / Selection Bar ────────────────────
         openViewer: function () {
             this.closeViewer();
             const s = this._viewSettings;
+            if (!['date', 'height', 'otherPeople', 'sameFace'].includes(s.sortPhotos)) {
+                s.sortPhotos = 'date';
+            }
+            this._selectedFaceKeys.clear();
+            this._lastSelectedFaceRef = null;
+            this._peopleOrderIds = [];
 
             const overlay = document.createElement('div');
             overlay.className = 'gp-fc-viewer-overlay';
@@ -1812,9 +2196,18 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                             <button type="button" class="gp-fc-seg-btn ${s.viewMode === 'grid' ? 'is-active' : ''}" data-view="grid" title="Grid by person">${GRID_SVG}<span>Grid</span></button>
                             <button type="button" class="gp-fc-seg-btn ${s.viewMode === 'table' ? 'is-active' : ''}" data-view="table" title="One person per row">${TABLE_SVG}<span>Rows</span></button>
                         </div>
+                        <div class="gp-fc-ctrl-group gp-fc-left-sliders">
+                            <span class="gp-fc-ctrl-label">Margin</span>
+                            <input type="range" id="gpFcViewMargin" class="gp-fc-mini-range" min="0" max="100" step="5" value="${s.marginPct}">
+                            <span class="gp-fc-mini-val" id="gpFcViewMarginVal">${s.marginPct}%</span>
+                        </div>
+                        <div class="gp-fc-ctrl-group gp-fc-left-sliders">
+                            <span class="gp-fc-ctrl-label">Size</span>
+                            <input type="range" id="gpFcViewSize" class="gp-fc-mini-range" min="96" max="220" step="8" value="${s.cardSize}">
+                        </div>
                     </div>
 
-                    <div class="gp-fc-header-center">
+                    <div class="gp-fc-header-center" id="gpFcCenterNormal">
                         <div class="gp-fc-ctrl-group">
                             <span class="gp-fc-ctrl-label">People</span>
                             ${this.buildDropdownHtml('gpFcSortPeople', SORT_PEOPLE_OPTIONS, s.sortPeople, 'Sort people')}
@@ -1824,7 +2217,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         <div class="gp-fc-ctrl-group">
                             <span class="gp-fc-ctrl-label">Faces</span>
                             ${this.buildDropdownHtml('gpFcSortPhotos', SORT_PHOTOS_OPTIONS, s.sortPhotos, 'Sort faces')}
-                            <button type="button" class="gp-fc-icon-btn ${s.sortPhotosDir === 'asc' ? 'is-asc' : ''}" id="gpFcSortPhotosDir" title="Invert face sort">${SWAP_VERT_SVG}</button>
+                            <button type="button" class="gp-fc-icon-btn is-horiz ${s.sortPhotosDir === 'asc' ? 'is-asc' : ''}" id="gpFcSortPhotosDir" title="Invert face sort">${SWAP_HORIZ_SVG}</button>
                         </div>
 
                         <div class="gp-fc-ctrl-group">
@@ -1837,23 +2230,23 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                             ${this.buildDropdownHtml('gpFcBadgeMode', BADGE_OPTIONS, s.badgeMode || 'size', 'Bottom-left badge')}
                         </div>
 
-                        <span class="gp-fc-toolbar-sep" aria-hidden="true"></span>
-
-                        <div class="gp-fc-ctrl-group">
-                            <span class="gp-fc-ctrl-label">Margin</span>
-                            <input type="range" id="gpFcViewMargin" class="gp-fc-mini-range" min="0" max="100" step="5" value="${s.marginPct}">
-                            <span class="gp-fc-mini-val" id="gpFcViewMarginVal">${s.marginPct}%</span>
-                        </div>
-
-                        <div class="gp-fc-ctrl-group">
-                            <span class="gp-fc-ctrl-label">Size</span>
-                            <input type="range" id="gpFcViewSize" class="gp-fc-mini-range" min="96" max="220" step="8" value="${s.cardSize}">
-                        </div>
+                        <label class="gp-fc-inline-check" title="Hide photos currently in Archive">
+                            <input type="checkbox" id="gpFcHideArchived" ${s.hideArchived ? 'checked' : ''}>
+                            <span>Hide archived</span>
+                        </label>
                     </div>
 
                     <div class="gp-fc-header-right">
-                        <button type="button" class="gp-fc-icon-btn" id="gpFcRefreshUrls" title="Refresh expired image URLs">${REFRESH_SVG}</button>
-                        <button type="button" class="gp-fc-pill-btn" id="gpFcNewScanBtn">New scan</button>
+                        <div class="gp-fc-batch-bar" id="gpFcCenterBatch" style="display:none;">
+                            <button type="button" class="gp-fc-clear-btn" id="gpFcBatchClear" title="Clear selection" aria-label="Clear selection">${CLOSE_SVG}</button>
+                            <span class="gp-fc-select-count" id="gpFcBatchCount">0 selected</span>
+                            <span class="gp-fc-toolbar-sep" aria-hidden="true"></span>
+                            <button type="button" class="gp-fc-batch-icon-btn" id="gpFcBatchWrongPerson" title="Wrong person — remove selected from cluster" aria-label="Wrong person">${PERSON_OFF_SVG}</button>
+                            <button type="button" class="gp-fc-batch-icon-btn" id="gpFcBatchTrash" title="Move selected to trash" aria-label="Move to trash">${DELETE_SVG}</button>
+                            <button type="button" class="gp-fc-batch-icon-btn" id="gpFcBatchAddAlbum" title="Add selected to album" aria-label="Add to album">${ADD_ALBUM_SVG}</button>
+                            <button type="button" class="gp-fc-batch-icon-btn" id="gpFcBatchArchive" title="Archive selected" aria-label="Archive">${ARCHIVE_SVG}</button>
+                        </div>
+                        <button type="button" class="gp-fc-icon-btn" id="gpFcRefreshUrls" title="Sync names, merged clusters, archive status, removed photos &amp; image URLs">${REFRESH_SVG}</button>
                         <button type="button" class="gp-fc-icon-btn" id="gpFcCloseViewer" title="Close (Esc)">${CLOSE_SVG}</button>
                     </div>
                 </header>
@@ -1869,11 +2262,105 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         },
 
         closeViewer: function () {
+            if (this._gridObserver) {
+                this._gridObserver.disconnect();
+                this._gridObserver = null;
+            }
+            this._rowVirtualizers.clear();
+            this._selectedFaceKeys.clear();
+            this._lastSelectedFaceRef = null;
             if (this._viewerEl) {
                 this._viewerEl.remove();
                 this._viewerEl = null;
             }
             document.documentElement.classList.remove('gp-fc-no-scroll');
+        },
+
+        getSelectedFaceEntries: function () {
+            const seen = new Set();
+            const entries = [];
+            for (const f of this._viewerFaces) {
+                const k = `${f.clusterId}|${f.mediaKey}`;
+                if (!this._selectedFaceKeys.has(k) || seen.has(k)) continue;
+                seen.add(k);
+                entries.push(f);
+            }
+            return entries;
+        },
+
+        syncBatchToolbar: function () {
+            if (!this._viewerEl) return;
+            const count = this._selectedFaceKeys.size;
+            const isActive = count > 0;
+            this._viewerEl.classList.toggle('is-batch-selecting', isActive);
+
+            const normal = this._viewerEl.querySelector('#gpFcCenterNormal');
+            const batch = this._viewerEl.querySelector('#gpFcCenterBatch');
+            if (normal) normal.style.display = isActive ? 'none' : '';
+            if (batch) batch.style.display = isActive ? 'flex' : 'none';
+
+            // Always sync visual selected state on mounted cards (including when count drops to 0!)
+            this._viewerEl.querySelectorAll('.gp-fc-card[data-sel-key]').forEach((card) => {
+                card.classList.toggle('is-batch-selected', this._selectedFaceKeys.has(card.getAttribute('data-sel-key')));
+            });
+
+            if (!isActive) return;
+
+            const countEl = this._viewerEl.querySelector('#gpFcBatchCount');
+            if (countEl) countEl.textContent = `${count} selected`;
+
+            // Majority rule for Archive / Unarchive button
+            const selected = this.getSelectedFaceEntries();
+            const archivedCount = selected.filter((f) => f.isArchived).length;
+            const shouldUnarchive = archivedCount > (selected.length / 2);
+            const archBtn = this._viewerEl.querySelector('#gpFcBatchArchive');
+            if (archBtn) {
+                archBtn.dataset.mode = shouldUnarchive ? 'unarchive' : 'archive';
+                archBtn.innerHTML = shouldUnarchive ? UNARCHIVE_SVG : ARCHIVE_SVG;
+                archBtn.title = shouldUnarchive
+                    ? `Unarchive ${selected.length} selected item(s)`
+                    : `Archive ${selected.length} selected item(s)`;
+                archBtn.setAttribute('aria-label', shouldUnarchive ? 'Unarchive' : 'Archive');
+            }
+        },
+
+        toggleFaceSelection: function (clusterId, mediaKey, shiftKey) {
+            try {
+                window.getSelection?.()?.removeAllRanges();
+            } catch (_) {}
+            const selKey = `${clusterId}|${mediaKey}`;
+            if (shiftKey && this._lastSelectedFaceRef && this._lastSelectedFaceRef.clusterId === clusterId) {
+                const row = this._preparedRows.find((r) => r.person.clusterId === clusterId);
+                if (row) {
+                    const keys = row.entries.map((e) => `${clusterId}|${e.faces[0].mediaKey}`);
+                    const idxA = keys.indexOf(`${this._lastSelectedFaceRef.clusterId}|${this._lastSelectedFaceRef.mediaKey}`);
+                    const idxB = keys.indexOf(selKey);
+                    if (idxA !== -1 && idxB !== -1) {
+                        const start = Math.min(idxA, idxB);
+                        const end = Math.max(idxA, idxB);
+                        for (let i = start; i <= end; i++) {
+                            this._selectedFaceKeys.add(keys[i]);
+                        }
+                        this._lastSelectedFaceRef = { clusterId, mediaKey };
+                        this.syncBatchToolbar();
+                        return;
+                    }
+                }
+            }
+
+            if (this._selectedFaceKeys.has(selKey)) {
+                this._selectedFaceKeys.delete(selKey);
+            } else {
+                this._selectedFaceKeys.add(selKey);
+            }
+            this._lastSelectedFaceRef = { clusterId, mediaKey };
+            this.syncBatchToolbar();
+        },
+
+        clearBatchSelection: function () {
+            this._selectedFaceKeys.clear();
+            this._lastSelectedFaceRef = null;
+            this.syncBatchToolbar();
         },
 
         wireViewerControls: function (overlay) {
@@ -1891,14 +2378,14 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             this.wireDropdown(overlay, 'gpFcSortPeople', (val) => {
                 this._viewSettings.sortPeople = val;
                 this.persistViewSettings();
-                this.renderViewerBody();
+                this.renderViewerBody({ resortPeople: true });
             });
 
             overlay.querySelector('#gpFcSortPeopleDir').addEventListener('click', (e) => {
                 this._viewSettings.sortPeopleDir = this._viewSettings.sortPeopleDir === 'asc' ? 'desc' : 'asc';
                 e.currentTarget.classList.toggle('is-asc', this._viewSettings.sortPeopleDir === 'asc');
                 this.persistViewSettings();
-                this.renderViewerBody();
+                this.renderViewerBody({ resortPeople: true });
             });
 
             this.wireDropdown(overlay, 'gpFcSortPhotos', (val) => {
@@ -1926,6 +2413,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this.updateLiveBadges();
             });
 
+            overlay.querySelector('#gpFcHideArchived').addEventListener('change', (e) => {
+                this._viewSettings.hideArchived = Boolean(e.target.checked);
+                this.persistViewSettings();
+                this.renderViewerBody();
+            });
+
             const marginInput = overlay.querySelector('#gpFcViewMargin');
             const marginVal = overlay.querySelector('#gpFcViewMarginVal');
             marginInput.addEventListener('input', () => {
@@ -1939,29 +2432,81 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             sizeInput.addEventListener('input', () => {
                 this._viewSettings.cardSize = Number(sizeInput.value) || 140;
                 overlay.style.setProperty('--fc-card-size', `${this._viewSettings.cardSize}px`);
-            });
-            sizeInput.addEventListener('change', () => this.persistViewSettings());
-
-            overlay.querySelector('#gpFcRefreshUrls').addEventListener('click', (e) => {
-                this.refreshImageUrls(e.currentTarget);
-            });
-
-            overlay.querySelector('#gpFcNewScanBtn').addEventListener('click', () => {
-                this.closeViewer();
-                if (this.isPeoplePage()) {
-                    this.enterSelectionMode();
-                } else {
-                    window.location.href = `${window.location.origin}${getAccountPrefix()}/people`;
+                if (this._viewSettings.viewMode === 'table' && this._sizeResizeRafId === null) {
+                    this._sizeResizeRafId = requestAnimationFrame(() => {
+                        this._sizeResizeRafId = null;
+                        if (this._viewerEl && this._viewSettings.viewMode === 'table') {
+                            const bodyEl = this._viewerEl.querySelector('#gpFcViewerBody');
+                            if (bodyEl) this.renderVirtualizedRowsMode(bodyEl, this._preparedRows);
+                        }
+                    });
                 }
+            });
+            sizeInput.addEventListener('change', () => {
+                this.persistViewSettings();
+                if (this._viewSettings.viewMode === 'table') {
+                    const bodyEl = overlay.querySelector('#gpFcViewerBody');
+                    if (bodyEl) this.renderVirtualizedRowsMode(bodyEl, this._preparedRows);
+                }
+            });
+
+            // Batch bar actions
+            overlay.querySelector('#gpFcBatchClear').addEventListener('click', () => this.clearBatchSelection());
+            overlay.querySelector('#gpFcBatchWrongPerson').addEventListener('click', () => this.handleBatchWrongPerson());
+            overlay.querySelector('#gpFcBatchTrash').addEventListener('click', () => this.handleBatchTrash());
+            overlay.querySelector('#gpFcBatchAddAlbum').addEventListener('click', () => this.handleBatchAddToAlbum());
+            overlay.querySelector('#gpFcBatchArchive').addEventListener('click', (e) => {
+                const isUnarchive = e.currentTarget.dataset.mode === 'unarchive';
+                this.handleBatchArchive(!isUnarchive);
+            });
+
+            overlay.querySelector('#gpFcRefreshUrls').addEventListener('click', () => {
+                this.syncViewerData({ full: true, silent: false });
             });
 
             overlay.querySelector('#gpFcCloseViewer').addEventListener('click', () => {
                 this.closeViewer();
             });
 
-            // Delegated click handlers inside viewer body
+            // Delegated click & mousedown handlers inside viewer body
             const body = overlay.querySelector('#gpFcViewerBody');
+            body.addEventListener('mousedown', (e) => {
+                if (e.shiftKey && e.target.closest('.gp-fc-card')) {
+                    e.preventDefault();
+                }
+            });
             body.addEventListener('click', (e) => {
+                const editBtn = e.target.closest('.gp-fc-person-edit-btn');
+                if (editBtn) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const cid = editBtn.getAttribute('data-cluster-id');
+                    if (cid) this.openRenameMergeModal(cid);
+                    return;
+                }
+
+                const personLink = e.target.closest('.gp-fc-person-link, .gp-fc-row-avatar-link');
+                if (personLink) {
+                    const row = personLink.closest('[data-cluster-id]');
+                    const cid = row?.getAttribute('data-cluster-id');
+                    if (cid) this._openedClustersPendingSync.add(cid);
+                    return;
+                }
+
+                const collapseAllBtn = e.target.closest('#gpFcCollapseAll');
+                if (collapseAllBtn) {
+                    for (const r of this._preparedRows) this._collapsedPeople.add(r.person.clusterId);
+                    body.querySelectorAll('.gp-fc-person-section').forEach((sec) => sec.classList.add('is-collapsed'));
+                    return;
+                }
+
+                const expandAllBtn = e.target.closest('#gpFcExpandAll');
+                if (expandAllBtn) {
+                    this._collapsedPeople.clear();
+                    body.querySelectorAll('.gp-fc-person-section').forEach((sec) => sec.classList.remove('is-collapsed'));
+                    return;
+                }
+
                 const collapseBtn = e.target.closest('.gp-fc-section-toggle');
                 if (collapseBtn) {
                     const cid = collapseBtn.getAttribute('data-cluster-id');
@@ -1976,10 +2521,22 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     return;
                 }
 
+                const checkBtn = e.target.closest('.gp-fc-card-check-btn');
+                if (checkBtn) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const card = checkBtn.closest('.gp-fc-card');
+                    const cid = card?.getAttribute('data-cluster-id');
+                    const mk = card?.getAttribute('data-media-key');
+                    if (cid && mk) this.toggleFaceSelection(cid, mk, e.shiftKey);
+                    return;
+                }
+
                 const removeBtn = e.target.closest('.gp-fc-card-remove-btn');
                 if (removeBtn) {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (this._selectedFaceKeys.size > 0) return;
                     const card = removeBtn.closest('.gp-fc-card');
                     const faceId = card?.getAttribute('data-face-id');
                     if (faceId) {
@@ -1990,6 +2547,16 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
                 const card = e.target.closest('.gp-fc-card');
                 if (card) {
+                    const cid = card.getAttribute('data-cluster-id');
+                    const mk = card.getAttribute('data-media-key');
+                    // When batch selection mode is active, clicking ANYWHERE on a card toggles selection
+                    if (this._selectedFaceKeys.size > 0 && cid && mk) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.toggleFaceSelection(cid, mk, e.shiftKey);
+                        return;
+                    }
+                    if (cid) this._openedClustersPendingSync.add(cid);
                     const url = card.getAttribute('data-photo-url');
                     if (url) {
                         window.open(url, '_blank', 'noopener,noreferrer');
@@ -2055,25 +2622,32 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return result;
         },
 
+        getEntrySpan: function (entry) {
+            return entry.type === 'group' ? entry.faces.length : 1;
+        },
+
         buildFaceCardHtml: function (face, personUrlPrefix, sameCountMap) {
             const crop = this.computeCropStyle(face);
             const imgUrl = formatFacePhotoUrl(face.baseUrl, crop.cropW, crop.cropH, face.photoW, face.photoH);
             const badge = this.getBadgeInfo(face, sameCountMap);
             const badgeHtml = badge.text
-                ? `<span class="gp-fc-res-badge ${badge.className}">${escapeHtml(badge.text)}</span>`
+                ? `<span class="gp-fc-res-badge" style="color:${badge.color || ''}">${escapeHtml(badge.text)}</span>`
                 : `<span class="gp-fc-res-badge" style="display:none;"></span>`;
             const dateTitle = formatDateDMY(face.timestampMs, face.tzOffsetMs);
             const photoUrl = personUrlPrefix ? `${personUrlPrefix}/photo/${face.mediaKey}` : '';
-            const othersTxt = typeof face.otherPeopleCount === 'number' ? ` · +${face.otherPeopleCount} others` : '';
-            const fmtTxt = face.fileExt ? ` · ${face.fileExt}` : '';
-            const tooltip = `${face.facePxW}×${face.facePxH} px (photo ${face.photoW}×${face.photoH})${dateTitle ? ` · ${dateTitle}` : ''}${othersTxt}${fmtTxt}`;
+            const selKey = `${face.clusterId}|${face.mediaKey}`;
+            const isSel = this._selectedFaceKeys.has(selKey);
+            const tooltip = `${face.facePxW}×${face.facePxH} px${dateTitle ? ` · ${dateTitle}` : ''}`;
 
             return `
-                <div class="gp-fc-card" data-face-id="${escapeHtml(face.id)}" data-photo-url="${escapeHtml(photoUrl)}" title="${escapeHtml(tooltip)}">
-                    <div class="gp-fc-crop-frame" style="${crop.frameStyle}">
-                        <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" loading="lazy" decoding="async" alt="">
+                <div class="gp-fc-card ${isSel ? 'is-batch-selected' : ''}" data-face-id="${escapeHtml(face.id)}" data-cluster-id="${escapeHtml(face.clusterId)}" data-media-key="${escapeHtml(face.mediaKey)}" data-sel-key="${escapeHtml(selKey)}" data-photo-url="${escapeHtml(photoUrl)}" title="${escapeHtml(tooltip)}">
+                    <div class="gp-fc-card-inner">
+                        <div class="gp-fc-crop-frame" style="${crop.frameStyle}">
+                            <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" loading="lazy" decoding="async" alt="">
+                        </div>
                     </div>
                     ${badgeHtml}
+                    <button type="button" class="gp-fc-card-check-btn" title="Select photo" aria-label="Select photo">${CHECK_SVG}</button>
                     <button type="button" class="gp-fc-card-remove-btn" title="Wrong person — remove from cluster" aria-label="Wrong person">${PERSON_OFF_SVG}</button>
                 </div>
             `;
@@ -2082,16 +2656,17 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         buildFaceGroupHtml: function (faces, personUrlPrefix, sameCountMap) {
             const lead = faces[0];
             const photoUrl = personUrlPrefix ? `${personUrlPrefix}/photo/${lead.mediaKey}` : '';
+            const selKey = `${lead.clusterId}|${lead.mediaKey}`;
+            const isSel = this._selectedFaceKeys.has(selKey);
             const slotsHtml = faces.map((face) => {
                 const crop = this.computeCropStyle(face);
                 const imgUrl = formatFacePhotoUrl(face.baseUrl, crop.cropW, crop.cropH, face.photoW, face.photoH);
                 const badge = this.getBadgeInfo(face, sameCountMap);
                 const badgeHtml = badge.text
-                    ? `<span class="gp-fc-res-badge ${badge.className}">${escapeHtml(badge.text)}</span>`
+                    ? `<span class="gp-fc-res-badge" style="color:${badge.color || ''}">${escapeHtml(badge.text)}</span>`
                     : `<span class="gp-fc-res-badge" style="display:none;"></span>`;
-                const tooltip = `${face.facePxW}×${face.facePxH} px`;
                 return `
-                    <div class="gp-fc-group-slot" data-face-id="${escapeHtml(face.id)}" title="${escapeHtml(tooltip)}">
+                    <div class="gp-fc-group-slot" data-face-id="${escapeHtml(face.id)}">
                         <div class="gp-fc-crop-frame" style="${crop.frameStyle}">
                             <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" loading="lazy" decoding="async" alt="">
                         </div>
@@ -2100,132 +2675,898 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 `;
             }).join('');
 
-            const spanCount = Math.min(3, faces.length);
+            const spanCount = faces.length;
             return `
-                <div class="gp-fc-card is-group span-${spanCount}" data-face-id="${escapeHtml(lead.id)}" data-photo-url="${escapeHtml(photoUrl)}" style="--fc-group-count:${faces.length};" title="${faces.length} faces assigned to this person on the same photo">
-                    <div class="gp-fc-group-inner">${slotsHtml}</div>
+                <div class="gp-fc-card is-group ${isSel ? 'is-batch-selected' : ''}" data-face-id="${escapeHtml(lead.id)}" data-cluster-id="${escapeHtml(lead.clusterId)}" data-media-key="${escapeHtml(lead.mediaKey)}" data-sel-key="${escapeHtml(selKey)}" data-photo-url="${escapeHtml(photoUrl)}" style="--fc-group-count:${spanCount};grid-column:span ${spanCount};" title="${spanCount} faces assigned to this person on the same photo">
+                    <div class="gp-fc-card-inner"><div class="gp-fc-group-inner">${slotsHtml}</div></div>
                     <span class="gp-fc-group-tag">${faces.length}×</span>
+                    <button type="button" class="gp-fc-card-check-btn" title="Select photo" aria-label="Select photo">${CHECK_SVG}</button>
                     <button type="button" class="gp-fc-card-remove-btn" title="Wrong person — remove photo from cluster" aria-label="Wrong person">${PERSON_OFF_SVG}</button>
                 </div>
             `;
         },
 
-        renderViewerBody: function () {
+        // ── Prepare Cached Rows + Virtualized Rendering ──────────────
+        prepareViewerRows: function (resortPeople = false) {
+            this.recomputeBadgeStats();
+            const hideArchived = Boolean(this._viewSettings.hideArchived);
+            const grouped = new Map();
+            let visibleFacesTotal = 0;
+
+            for (const f of this._viewerFaces) {
+                if (hideArchived && f.isArchived) continue;
+                visibleFacesTotal++;
+                if (!grouped.has(f.clusterId)) grouped.set(f.clusterId, []);
+                grouped.get(f.clusterId).push(f);
+            }
+
+            let sortedPeople = this.sortPeopleList(grouped);
+            if (!resortPeople && this._peopleOrderIds.length > 0) {
+                const rank = new Map(this._peopleOrderIds.map((id, idx) => [id, idx]));
+                sortedPeople.sort((a, b) => {
+                    const ra = rank.has(a.person.clusterId) ? rank.get(a.person.clusterId) : Infinity;
+                    const rb = rank.has(b.person.clusterId) ? rank.get(b.person.clusterId) : Infinity;
+                    return ra - rb;
+                });
+            } else {
+                this._peopleOrderIds = sortedPeople.map((s) => s.person.clusterId);
+            }
+
+            const rows = [];
+            for (const stat of sortedPeople) {
+                const rawFaces = grouped.get(stat.person.clusterId) || [];
+                if (hideArchived && rawFaces.length === 0) continue;
+                const sorted = this.sortFacesList(rawFaces);
+                const entries = this.groupFacesByMode(sorted);
+                rows.push({ ...stat, entries });
+            }
+
+            this._preparedRows = rows;
+            return { rows, visibleFacesTotal };
+        },
+
+        getPersonPrefixCached: function (cid) {
+            if (!this._urlPrefixCache.has(cid)) {
+                this._urlPrefixCache.set(cid, buildPersonSearchUrl(cid) || '');
+            }
+            return this._urlPrefixCache.get(cid);
+        },
+
+        renderViewerBody: function ({ resortPeople = false } = {}) {
             if (!this._viewerEl) return;
             const body = this._viewerEl.querySelector('#gpFcViewerBody');
             const statsEl = this._viewerEl.querySelector('#gpFcViewerStats');
             if (!body) return;
 
-            const grouped = new Map();
-            for (const f of this._viewerFaces) {
-                if (!grouped.has(f.clusterId)) grouped.set(f.clusterId, []);
-                grouped.get(f.clusterId).push(f);
+            if (this._gridObserver) {
+                this._gridObserver.disconnect();
+                this._gridObserver = null;
             }
+            this._rowVirtualizers.clear();
 
-            const sameCountMap = this.buildSamePersonCountMap();
-            const sortedPeople = this.sortPeopleList(grouped);
+            const { rows, visibleFacesTotal } = this.prepareViewerRows(resortPeople);
             if (statsEl) {
-                statsEl.textContent = `${this._viewerFaces.length.toLocaleString()} faces · ${sortedPeople.length} people`;
+                statsEl.textContent = `${visibleFacesTotal.toLocaleString()} ${visibleFacesTotal === 1 ? 'item' : 'items'} · ${rows.length} people`;
             }
 
-            if (sortedPeople.length === 0) {
-                body.innerHTML = `<div class="gp-fc-empty">No people to display. Click <b>New scan</b> to select clusters.</div>`;
+            if (rows.length === 0) {
+                body.className = 'gp-fc-viewer-body';
+                body.innerHTML = `<div class="gp-fc-empty">${this._viewSettings.hideArchived ? 'No non-archived items to display.' : 'No people to display.'}</div>`;
+                this.syncBatchToolbar();
                 return;
             }
 
-            const urlPrefixCache = new Map();
-            const getPrefix = (cid) => {
-                if (!urlPrefixCache.has(cid)) urlPrefixCache.set(cid, buildPersonSearchUrl(cid) || '');
-                return urlPrefixCache.get(cid);
-            };
-
-            const renderEntries = (faces, prefix) => {
-                const entries = this.groupFacesByMode(faces);
-                return entries.map((e) =>
-                    e.type === 'group'
-                        ? this.buildFaceGroupHtml(e.faces, prefix, sameCountMap)
-                        : this.buildFaceCardHtml(e.faces[0], prefix, sameCountMap)
-                ).join('');
-            };
-
             if (this._viewSettings.viewMode === 'table') {
-                const rowsHtml = sortedPeople.map(({ person, count }) => {
-                    const faces = this.sortFacesList(grouped.get(person.clusterId) || []);
-                    const prefix = getPrefix(person.clusterId);
-                    const name = person.name || 'Unnamed face';
-                    const avatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
-                    const cardsHtml = renderEntries(faces, prefix);
-                    return `
-                        <div class="gp-fc-table-row" data-cluster-id="${escapeHtml(person.clusterId)}">
-                            <div class="gp-fc-col-person">
-                                <a class="gp-fc-row-avatar-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(name)} in Google Photos">
-                                    <div class="gp-fc-row-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
-                                </a>
-                                <a class="gp-fc-person-link gp-fc-row-name" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(name)} (${count} ${count === 1 ? 'face' : 'faces'})">${escapeHtml(name)}</a>
-                                <span class="gp-fc-person-meta">${count}</span>
-                            </div>
-                            <div class="gp-fc-col-faces">${cardsHtml || '<span class="gp-fc-no-faces">No faces</span>'}</div>
-                        </div>
-                    `;
-                }).join('');
-                body.className = 'gp-fc-viewer-body is-table';
-                body.innerHTML = `<div class="gp-fc-table-wrap">${rowsHtml}</div>`;
+                this.renderVirtualizedRowsMode(body, rows);
             } else {
-                const sectionsHtml = sortedPeople.map(({ person, count, latestTs }) => {
-                    const faces = this.sortFacesList(grouped.get(person.clusterId) || []);
-                    const prefix = getPrefix(person.clusterId);
-                    const name = person.name || 'Unnamed face';
-                    const avatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
-                    const collapsed = this._collapsedPeople.has(person.clusterId);
-                    const cardsHtml = renderEntries(faces, prefix);
-                    return `
-                        <section class="gp-fc-person-section ${collapsed ? 'is-collapsed' : ''}" data-cluster-id="${escapeHtml(person.clusterId)}">
-                            <div class="gp-fc-section-header">
-                                <button type="button" class="gp-fc-section-toggle" data-cluster-id="${escapeHtml(person.clusterId)}" aria-label="Collapse/expand">${CHEVRON_SVG}</button>
-                                <div class="gp-fc-section-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
-                                <a class="gp-fc-person-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer">${escapeHtml(name)}</a>
-                                <span class="gp-fc-person-meta">${count} ${count === 1 ? 'face' : 'faces'}${latestTs ? ` · latest ${escapeHtml(formatShortDate(latestTs))}` : ''}</span>
-                            </div>
-                            <div class="gp-fc-grid">${cardsHtml || '<span class="gp-fc-no-faces">No faces found in this cluster.</span>'}</div>
-                        </section>
-                    `;
-                }).join('');
-                body.className = 'gp-fc-viewer-body is-grid';
-                body.innerHTML = sectionsHtml;
+                this.renderLazyGridMode(body, rows);
+            }
+            this.syncBatchToolbar();
+        },
+
+        // True 2D virtualization for Rows mode (vertical windowing + horizontal windowing on long rows)
+        renderVirtualizedRowsMode: function (body, rows) {
+            const cardSize = Number(this._viewSettings.cardSize) || 140;
+            const gap = 8;
+            const rowHeight = Math.max(cardSize + 18, 126);
+            const totalHeight = rows.length * rowHeight;
+
+            body.className = 'gp-fc-viewer-body is-table';
+            body.innerHTML = `<div class="gp-fc-vtable-spacer" style="height:${totalHeight}px;"></div>`;
+            const spacer = body.querySelector('.gp-fc-vtable-spacer');
+            const mountedRows = new Map(); // rowIndex -> rowEl
+
+            const renderRowCardsWindow = (rowEl, rowData, viewLeft, viewWidth) => {
+                const facesEl = rowEl.querySelector('.gp-fc-col-faces');
+                if (!facesEl) return;
+                const entries = rowData.entries;
+                if (entries.length === 0) {
+                    facesEl.innerHTML = '<span class="gp-fc-no-faces">No faces</span>';
+                    return;
+                }
+
+                // Compute X offsets once per row
+                if (!rowData._offsets || rowData._offsetsSize !== cardSize) {
+                    const offsets = new Array(entries.length);
+                    let x = 0;
+                    for (let i = 0; i < entries.length; i++) {
+                        const span = this.getEntrySpan(entries[i]);
+                        const w = span * cardSize + (span - 1) * gap;
+                        offsets[i] = { x, w };
+                        x += w + gap;
+                    }
+                    rowData._offsets = offsets;
+                    rowData._totalFacesW = Math.max(0, x - gap);
+                    rowData._offsetsSize = cardSize;
+                }
+
+                const totalW = rowData._totalFacesW;
+                facesEl.style.width = `${totalW}px`;
+                facesEl.style.height = `${cardSize}px`;
+
+                // Use windowing for rows > 20 entries
+                const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
+                const startX = Math.max(0, viewLeft - 136 - cardSize * 4);
+                const endX = viewLeft + viewWidth + cardSize * 4;
+
+                let html = '';
+                const offsets = rowData._offsets;
+                const shouldWindow = entries.length > 20;
+                for (let i = 0; i < entries.length; i++) {
+                    const { x, w } = offsets[i];
+                    if (shouldWindow && (x + w < startX || x > endX)) continue;
+                    const e = entries[i];
+                    const inner = e.type === 'group'
+                        ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
+                        : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap);
+                    html += `<div class="gp-fc-vslot" style="left:${x}px;width:${w}px;">${inner}</div>`;
+                }
+                facesEl.innerHTML = html;
+            };
+
+            const mountRow = (idx) => {
+                const rowData = rows[idx];
+                const { person, count } = rowData;
+                const prefix = this.getPersonPrefixCached(person.clusterId);
+                const name = person.name || 'Unnamed face';
+                const nameStyle = person.name ? '' : ` style="color:${escapeHtml(this._unnamedColor || '#FF5252')}"`;
+                const avatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+
+                const rowEl = document.createElement('div');
+                rowEl.className = 'gp-fc-table-row is-virtual';
+                rowEl.dataset.clusterId = person.clusterId;
+                rowEl.style.top = `${idx * rowHeight}px`;
+                rowEl.style.height = `${rowHeight}px`;
+                rowEl.innerHTML = `
+                    <div class="gp-fc-col-person">
+                        <a class="gp-fc-row-avatar-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(name)} in Google Photos">
+                            <div class="gp-fc-row-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
+                        </a>
+                        <div class="gp-fc-row-name-wrap">
+                            <a class="gp-fc-person-link gp-fc-row-name" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(name)}"${nameStyle}>${escapeHtml(name)}</a>
+                            <button type="button" class="gp-fc-person-edit-btn" data-cluster-id="${escapeHtml(person.clusterId)}" title="Rename or merge cluster" aria-label="Rename or merge">${EDIT_SVG}</button>
+                        </div>
+                        <span class="gp-fc-person-meta">${count} ${count === 1 ? 'item' : 'items'}</span>
+                    </div>
+                    <div class="gp-fc-col-faces is-virtual"></div>
+                `;
+                spacer.appendChild(rowEl);
+                mountedRows.set(idx, rowEl);
+                renderRowCardsWindow(rowEl, rowData, body.scrollLeft, body.clientWidth || window.innerWidth);
+            };
+
+            const syncVisibleWindow = () => {
+                const sTop = body.scrollTop;
+                const vH = body.clientHeight || window.innerHeight;
+                const sLeft = body.scrollLeft;
+                const vW = body.clientWidth || window.innerWidth;
+                const overscan = 3;
+                const first = Math.max(0, Math.floor(sTop / rowHeight) - overscan);
+                const last = Math.min(rows.length - 1, Math.ceil((sTop + vH) / rowHeight) + overscan);
+
+                for (const [idx, el] of mountedRows.entries()) {
+                    if (idx < first || idx > last) {
+                        el.remove();
+                        mountedRows.delete(idx);
+                    }
+                }
+                for (let i = first; i <= last; i++) {
+                    if (!mountedRows.has(i)) {
+                        mountRow(i);
+                    } else if (rows[i].entries.length > 20) {
+                        renderRowCardsWindow(mountedRows.get(i), rows[i], sLeft, vW);
+                    }
+                }
+            };
+
+            if (body._fcScrollHandler) {
+                body.removeEventListener('scroll', body._fcScrollHandler);
+            }
+            body._fcScrollHandler = () => {
+                if (this._vScrollRafId !== null) return;
+                this._vScrollRafId = requestAnimationFrame(() => {
+                    this._vScrollRafId = null;
+                    if (this._viewerEl && this._viewSettings.viewMode === 'table') {
+                        syncVisibleWindow();
+                    }
+                });
+            };
+            body.addEventListener('scroll', body._fcScrollHandler, { passive: true });
+            syncVisibleWindow();
+        },
+
+        // Lazy section rendering via IntersectionObserver for Grid mode
+        renderLazyGridMode: function (body, rows) {
+            body.className = 'gp-fc-viewer-body is-grid';
+            body.innerHTML = '';
+
+            const observer = new IntersectionObserver((entries) => {
+                for (const ent of entries) {
+                    if (!ent.isIntersecting) continue;
+                    const sec = ent.target;
+                    if (sec.dataset.hydrated === '1') continue;
+                    const idx = Number(sec.dataset.rowIdx);
+                    const rowData = rows[idx];
+                    if (!rowData) continue;
+                    sec.dataset.hydrated = '1';
+                    const grid = sec.querySelector('.gp-fc-grid');
+                    if (grid) {
+                        const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
+                        grid.innerHTML = rowData.entries.map((e) =>
+                            e.type === 'group'
+                                ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
+                                : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap)
+                        ).join('') || '<span class="gp-fc-no-faces">No faces found in this cluster.</span>';
+                    }
+                    observer.unobserve(sec);
+                }
+            }, { root: body, rootMargin: '600px 0px' });
+            this._gridObserver = observer;
+
+            const frag = document.createDocumentFragment();
+            const controlsRow = document.createElement('div');
+            controlsRow.className = 'gp-fc-grid-controls';
+            controlsRow.innerHTML = `
+                <button type="button" class="gp-fc-grid-ctrl-btn" id="gpFcCollapseAll" title="Collapse all clusters">${COLLAPSE_ALL_SVG}<span>Collapse all</span></button>
+                <button type="button" class="gp-fc-grid-ctrl-btn" id="gpFcExpandAll" title="Expand all clusters">${EXPAND_ALL_SVG}<span>Expand all</span></button>
+            `;
+            frag.appendChild(controlsRow);
+
+            rows.forEach(({ person, count, latestTs }, idx) => {
+                const prefix = this.getPersonPrefixCached(person.clusterId);
+                const name = person.name || 'Unnamed face';
+                const nameStyle = person.name ? '' : ` style="color:${escapeHtml(this._unnamedColor || '#FF5252')}"`;
+                const avatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+                const collapsed = this._collapsedPeople.has(person.clusterId);
+
+                const sec = document.createElement('section');
+                sec.className = `gp-fc-person-section ${collapsed ? 'is-collapsed' : ''}`;
+                sec.dataset.clusterId = person.clusterId;
+                sec.dataset.rowIdx = String(idx);
+                sec.innerHTML = `
+                    <div class="gp-fc-section-header">
+                        <button type="button" class="gp-fc-section-toggle" data-cluster-id="${escapeHtml(person.clusterId)}" aria-label="Collapse/expand">${CHEVRON_SVG}</button>
+                        <div class="gp-fc-section-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
+                        <a class="gp-fc-person-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer"${nameStyle}>${escapeHtml(name)}</a>
+                        <button type="button" class="gp-fc-person-edit-btn" data-cluster-id="${escapeHtml(person.clusterId)}" title="Rename or merge cluster" aria-label="Rename or merge">${EDIT_SVG}</button>
+                        <span class="gp-fc-person-meta">${count} ${count === 1 ? 'item' : 'items'}${latestTs ? ` · latest ${escapeHtml(formatShortDate(latestTs))}` : ''}</span>
+                    </div>
+                    <div class="gp-fc-grid"></div>
+                `;
+                frag.appendChild(sec);
+                observer.observe(sec);
+            });
+            body.appendChild(frag);
+        },
+
+        // ── Inline Rename / Merge Cluster Modal (fJT8fe) ─────────────
+        openRenameMergeModal: async function (clusterId) {
+            const person = this._viewerPeople.find((p) => p.clusterId === clusterId);
+            if (!person) return;
+
+            if (!this._peopleLoadedFromApi) {
+                await this.loadAllPeopleClusters();
+            }
+
+            const candidates = this._peopleList.filter((p) => p.clusterId !== clusterId && p.name);
+            const currentName = person.name || '';
+            const sampleMediaKeys = Array.from(new Set(
+                this._viewerFaces.filter((f) => f.clusterId === clusterId).map((f) => f.mediaKey)
+            )).slice(0, 6);
+
+            const avatar = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+            const overlay = document.createElement('div');
+            overlay.className = 'gp-fc-modal-overlay is-top';
+            overlay.setAttribute('data-gp-timtools', 'face-cropper');
+            overlay.innerHTML = `
+                <div class="gp-fc-modal-box is-compact" role="dialog" aria-modal="true">
+                    <div class="gp-fc-modal-header">
+                        <div class="gp-fc-confirm-avatar gp-fc-rm-avatar" style="background-image: url('${escapeHtml(avatar)}')"></div>
+                        <div>
+                            <h2 class="gp-fc-modal-title">Rename or merge</h2>
+                            <p class="gp-fc-modal-subtitle">${escapeHtml(currentName || 'Unnamed face')}</p>
+                        </div>
+                    </div>
+
+                    <div class="gp-fc-rm-body">
+                        <label class="gp-fc-rm-label" for="gpFcRmInput">New name (or search existing person to merge)</label>
+                        <input type="text" id="gpFcRmInput" class="gp-fc-rm-input" value="${escapeHtml(currentName)}" placeholder="Enter name...">
+                        <div class="gp-fc-rm-matches" id="gpFcRmMatches"></div>
+                    </div>
+
+                    <div class="gp-fc-modal-footer">
+                        <button type="button" class="gp-fc-pill-btn is-ghost" data-action="cancel">Cancel</button>
+                        <button type="button" class="gp-fc-pill-btn is-primary" data-action="rename">Rename</button>
+                    </div>
+                </div>
+            `;
+
+            const input = overlay.querySelector('#gpFcRmInput');
+            const matchesEl = overlay.querySelector('#gpFcRmMatches');
+            const renameBtn = overlay.querySelector('[data-action="rename"]');
+
+            const renderMatches = (query) => {
+                const q = query.trim().toLowerCase();
+                const list = q
+                    ? candidates.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 20)
+                    : candidates.slice(0, 12);
+                if (list.length === 0) {
+                    matchesEl.innerHTML = '<div class="gp-fc-rm-empty">No matching existing clusters</div>';
+                    return;
+                }
+                matchesEl.innerHTML = list.map((c) => `
+                    <button type="button" class="gp-fc-rm-match" data-target-id="${escapeHtml(c.clusterId)}">
+                        <div class="gp-fc-confirm-avatar" style="background-image: url('${escapeHtml(c.avatarUrl)}')"></div>
+                        <span class="gp-fc-rm-match-name">${escapeHtml(c.name)}</span>
+                        <span class="gp-fc-rm-match-tag">Merge</span>
+                    </button>
+                `).join('');
+            };
+
+            renderMatches(currentName);
+            input.addEventListener('input', () => renderMatches(input.value));
+
+            // Refresh people list in background so renames from other tabs appear immediately
+            this.loadAllPeopleClusters().then((ok) => {
+                if (ok && document.body.contains(overlay)) {
+                    const freshCandidates = this._peopleList.filter((p) => p.clusterId !== clusterId && p.name);
+                    candidates.length = 0;
+                    candidates.push(...freshCandidates);
+                    renderMatches(input.value);
+                }
+            }).catch(() => {});
+
+            const cleanup = () => {
+                window.removeEventListener('keydown', keyHandler, true);
+                overlay.remove();
+                this._activeConfirmEl = null;
+            };
+
+            const keyHandler = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cleanup();
+                } else {
+                    e.stopPropagation();
+                }
+            };
+            window.addEventListener('keydown', keyHandler, true);
+            this._activeConfirmEl = overlay;
+
+            const executeRename = async () => {
+                const nextName = input.value.trim();
+                if (!nextName) return;
+                renameBtn.disabled = true;
+                renameBtn.textContent = 'Saving...';
+                try {
+                    const payload = [
+                        [clusterId],
+                        nextName,
+                        null,
+                        null,
+                        null,
+                        sampleMediaKeys.map((k) => [k])
+                    ];
+                    const res = await window.TimTools.API.makeRequest('fJT8fe', payload, this.getPersonPrefixCached(clusterId).replace(window.location.origin, ''));
+                    if (res === null) {
+                        throw new Error('Server rejected rename (null RPC response)');
+                    }
+                    person.name = nextName;
+                    const cached = this._peopleMap.get(clusterId);
+                    if (cached) cached.name = nextName;
+                    await CropperDB.saveSnapshot({
+                        savedAt: Date.now(),
+                        faceCount: this._viewerFaces.length,
+                        people: this._viewerPeople,
+                        settings: { ...this._viewSettings }
+                    }).catch(() => {});
+                    this.renderViewerBody();
+                    this.showToast(`Renamed to "${nextName}"`);
+                    cleanup();
+                } catch (err) {
+                    logger.error('Failed to rename cluster:', err);
+                    this.showToast(`Rename failed: ${err.message || err}`, true);
+                    renameBtn.disabled = false;
+                    renameBtn.textContent = 'Rename';
+                }
+            };
+
+            const executeMerge = async (targetClusterId) => {
+                const target = this._peopleMap.get(targetClusterId) || this._viewerPeople.find((p) => p.clusterId === targetClusterId);
+                if (!target) return;
+                if (!target.entityId) {
+                    this.showToast(`Cannot merge into "${target.name}": missing entityId`, true);
+                    return;
+                }
+                const ok = await this.showSimpleConfirmModal(
+                    'Merge clusters?',
+                    `Merge <b>${escapeHtml(currentName || 'Unnamed face')}</b> into <b>${escapeHtml(target.name)}</b>?`,
+                    'Merge'
+                );
+                if (!ok) return;
+
+                try {
+                    const targetRef = target.accountPair ? [target.entityId, target.accountPair] : [target.entityId];
+                    const payload = [
+                        [clusterId],
+                        null,
+                        null,
+                        targetRef,
+                        null,
+                        sampleMediaKeys.map((k) => [k])
+                    ];
+                    const res = await window.TimTools.API.makeRequest('fJT8fe', payload, this.getPersonPrefixCached(clusterId).replace(window.location.origin, ''));
+                    if (res === null) {
+                        throw new Error('Server rejected merge (null RPC response)');
+                    }
+
+                    // Remove merged source cluster from viewer & IndexedDB (and trigger sync if target is also open)
+                    this._viewerPeople = this._viewerPeople.filter((p) => p.clusterId !== clusterId);
+                    const rmIds = this._viewerFaces.filter((f) => f.clusterId === clusterId).map((f) => f.id);
+                    const rmSet = new Set(rmIds);
+                    this._viewerFaces = this._viewerFaces.filter((f) => !rmSet.has(f.id));
+                    await CropperDB.deleteFaceRecords(rmIds).catch(() => {});
+                    await CropperDB.saveSnapshot({
+                        savedAt: Date.now(),
+                        faceCount: this._viewerFaces.length,
+                        people: this._viewerPeople,
+                        settings: { ...this._viewSettings }
+                    }).catch(() => {});
+                    await this.refreshSavedSummary();
+                    this.renderViewerBody();
+                    this.showToast(`Merged into "${target.name}"`);
+                    cleanup();
+                } catch (err) {
+                    logger.error('Failed to merge clusters:', err);
+                    this.showToast(`Merge failed: ${err.message || err}`, true);
+                }
+            };
+
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) return cleanup();
+                const matchBtn = e.target.closest('.gp-fc-rm-match');
+                if (matchBtn) {
+                    executeMerge(matchBtn.getAttribute('data-target-id'));
+                    return;
+                }
+                const action = e.target.closest('[data-action]')?.getAttribute('data-action');
+                if (action === 'cancel') cleanup();
+                if (action === 'rename') executeRename();
+            });
+
+            document.body.appendChild(overlay);
+            input.focus();
+            input.select();
+        },
+
+        // ── Batch Selection Actions (Wrong person / Trash / Album / Archive) ──
+        handleBatchWrongPerson: async function () {
+            const selected = this.getSelectedFaceEntries();
+            if (selected.length === 0) return;
+
+            const ok = await this.showSimpleConfirmModal(
+                'Wrong person?',
+                `Remove <b>${selected.length}</b> selected photo${selected.length === 1 ? '' : 's'} from their assigned cluster(s)?<br><small>Google Photos has no undo for this action.</small>`,
+                'Remove',
+                true
+            );
+            if (!ok) return;
+
+            // Group by clusterId for batched h0xYQd calls
+            const byCluster = new Map();
+            for (const f of selected) {
+                if (!byCluster.has(f.clusterId)) byCluster.set(f.clusterId, []);
+                byCluster.get(f.clusterId).push(f);
+            }
+
+            const removedPairKeys = new Set();
+            let removedCount = 0;
+            let failedCount = 0;
+            const BATCH = 25;
+
+            for (const [cid, list] of byCluster.entries()) {
+                for (let i = 0; i < list.length; i += BATCH) {
+                    const chunk = list.slice(i, i + BATCH);
+                    const dedupKeys = [];
+                    const mediaKeys = [];
+                    for (const f of chunk) {
+                        const dk = f.dedupKey || await this.resolveDedupKeyFallback(f.mediaKey);
+                        if (dk) {
+                            dedupKeys.push(dk);
+                            mediaKeys.push(f.mediaKey);
+                        } else {
+                            failedCount++;
+                        }
+                    }
+                    if (mediaKeys.length === 0) continue;
+                    try {
+                        const res = await window.TimTools.API.makeRequest('h0xYQd', [
+                            null,
+                            dedupKeys,
+                            mediaKeys,
+                            [1, [[1]]],
+                            [null, [[[[[null, cid]]]]]]
+                        ]);
+                        if (res === null) throw new Error('null RPC response');
+                        for (const mk of mediaKeys) removedPairKeys.add(`${cid}|${mk}`);
+                        removedCount += mediaKeys.length;
+                    } catch (err) {
+                        logger.error('Batch h0xYQd failed:', err);
+                        failedCount += mediaKeys.length;
+                    }
+                }
+            }
+
+            if (removedPairKeys.size > 0) {
+                const delIds = this._viewerFaces
+                    .filter((f) => removedPairKeys.has(`${f.clusterId}|${f.mediaKey}`))
+                    .map((f) => f.id);
+                const delSet = new Set(delIds);
+                this._viewerFaces = this._viewerFaces.filter((f) => !delSet.has(f.id));
+                await CropperDB.deleteFaceRecords(delIds).catch(() => {});
+                await this.persistViewSettings();
+                await this.refreshSavedSummary();
+            }
+
+            this.clearBatchSelection();
+            this.renderViewerBody();
+            this.showToast(`Removed ${removedCount} photo(s)${failedCount ? ` (${failedCount} failed)` : ''}`, removedCount === 0);
+        },
+
+        handleBatchTrash: async function () {
+            const selected = this.getSelectedFaceEntries();
+            if (selected.length === 0) return;
+
+            const n = selected.length;
+            const ok = await this.showSimpleConfirmModal(
+                `Move ${n} ${n === 1 ? 'item' : 'items'} to trash?`,
+                `${n === 1 ? 'It’ll' : 'They’ll'} be removed from your Google Account and devices with backup turned on. Deleted items will be in trash for 30 days.`,
+                'Move to trash',
+                true,
+                DELETE_SVG
+            );
+            if (!ok) return;
+
+            const pairs = [];
+            let failedCount = 0;
+
+            for (const f of selected) {
+                const dk = f.dedupKey || await this.resolveDedupKeyFallback(f.mediaKey);
+                if (dk) {
+                    f.dedupKey = dk;
+                    pairs.push({ dedupKey: dk, mediaKey: f.mediaKey });
+                } else {
+                    failedCount++;
+                }
+            }
+            if (pairs.length === 0) {
+                this.showToast('Could not resolve photo keys for Trash', true);
+                return;
+            }
+
+            try {
+                const CHUNK = 50;
+                const okSet = new Set();
+                for (let i = 0; i < pairs.length; i += CHUNK) {
+                    const chunk = pairs.slice(i, i + CHUNK);
+                    const res = await window.TimTools.API.makeRequest('XwAOJf', [null, 1, chunk.map((p) => p.dedupKey), 3]);
+                    if (res === null) {
+                        failedCount += chunk.length;
+                    } else {
+                        for (const p of chunk) okSet.add(p.mediaKey);
+                    }
+                }
+                if (okSet.size > 0) {
+                    const delIds = this._viewerFaces.filter((f) => okSet.has(f.mediaKey)).map((f) => f.id);
+                    const delSet = new Set(delIds);
+                    this._viewerFaces = this._viewerFaces.filter((f) => !delSet.has(f.id));
+                    await CropperDB.deleteFaceRecords(delIds).catch(() => {});
+                    await this.persistViewSettings();
+                    await this.refreshSavedSummary();
+                }
+                this.clearBatchSelection();
+                this.renderViewerBody();
+                this.showToast(`Moved ${okSet.size} photo(s) to Trash${failedCount ? ` (${failedCount} failed)` : ''}`, okSet.size === 0);
+            } catch (err) {
+                logger.error('Batch trash failed:', err);
+                this.showToast(`Trash failed: ${err.message || err}`, true);
             }
         },
 
-        refreshImageUrls: async function (btn) {
-            if (!btn || btn.classList.contains('is-loading')) return;
-            btn.classList.add('is-loading');
-            btn.innerHTML = SPINNER_SVG;
+        handleBatchArchive: async function (shouldArchive) {
+            const selected = this.getSelectedFaceEntries();
+            if (selected.length === 0) return;
+
+            const actionCode = shouldArchive ? 1 : 2;
+            const dedupKeys = [];
+            const targetMediaKeys = new Set();
+            for (const f of selected) {
+                const dk = f.dedupKey || await this.resolveDedupKeyFallback(f.mediaKey);
+                if (dk) {
+                    dedupKeys.push(dk);
+                    targetMediaKeys.add(f.mediaKey);
+                }
+            }
+            if (dedupKeys.length === 0) {
+                this.showToast('Could not resolve photo keys', true);
+                return;
+            }
+
             try {
-                const urlByClusterMedia = new Map();
-                for (const p of this._viewerPeople) {
-                    const { items } = await this.fetchClusterMediaItems(p.clusterId);
-                    for (const it of items) {
-                        urlByClusterMedia.set(`${p.clusterId}|${it.mediaKey}`, it.baseUrl);
+                const CHUNK = 50;
+                for (let i = 0; i < dedupKeys.length; i += CHUNK) {
+                    const chunk = dedupKeys.slice(i, i + CHUNK);
+                    const mapped = chunk.map((key) => [null, [actionCode], [null, key]]);
+                    const res = await window.TimTools.API.makeRequest('w7TP3c', [mapped, null, 1]);
+                    if (res === null) {
+                        throw new Error('Server rejected archive update (null RPC response)');
                     }
                 }
                 const updated = [];
                 for (const f of this._viewerFaces) {
-                    const fresh = urlByClusterMedia.get(`${f.clusterId}|${f.mediaKey}`);
-                    if (fresh && fresh !== f.baseUrl) {
-                        f.baseUrl = fresh;
+                    if (targetMediaKeys.has(f.mediaKey)) {
+                        f.isArchived = shouldArchive;
                         updated.push(f);
                     }
                 }
                 if (updated.length > 0) {
                     await CropperDB.putFaces(updated).catch(() => {});
                 }
+                this.clearBatchSelection();
                 this.renderViewerBody();
-                this.showToast(updated.length > 0 ? `Refreshed ${updated.length} image URLs` : 'Image URLs are already up to date');
+                this.showToast(`${shouldArchive ? 'Archived' : 'Unarchived'} ${targetMediaKeys.size} photo(s)`);
             } catch (err) {
-                logger.error('Failed to refresh image URLs:', err);
-                this.showToast(`Failed to refresh URLs: ${err.message || err}`, true);
+                logger.error('Batch archive failed:', err);
+                this.showToast(`${shouldArchive ? 'Archive' : 'Unarchive'} failed: ${err.message || err}`, true);
+            }
+        },
+
+        handleBatchAddToAlbum: async function () {
+            const selected = this.getSelectedFaceEntries();
+            if (selected.length === 0) return;
+
+            const ALBUM_SORT_OPTIONS = [
+                { value: 'recent', label: 'Most recent photo' },
+                { value: 'modified', label: 'Last modified' },
+                { value: 'title', label: 'Album title' }
+            ];
+
+            let albums = [];
+            let isLoading = true;
+            let loadError = null;
+
+            const overlay = document.createElement('div');
+            overlay.className = 'gp-fc-modal-overlay is-top';
+            overlay.setAttribute('data-gp-timtools', 'face-cropper');
+            overlay.innerHTML = `
+                <div class="gp-fc-modal-box gp-fc-album-modal" role="dialog" aria-modal="true">
+                    <div class="gp-fc-modal-header">
+                        <div class="gp-fc-modal-icon">${ADD_ALBUM_SVG}</div>
+                        <div>
+                            <h2 class="gp-fc-modal-title">Add to album</h2>
+                            <p class="gp-fc-modal-subtitle">${selected.length} selected ${selected.length === 1 ? 'item' : 'items'}</p>
+                        </div>
+                    </div>
+                    <div class="gp-fc-album-controls">
+                        <input type="text" id="gpFcAlbumSearch" class="gp-fc-rm-input" placeholder="Search albums...">
+                        <div class="gp-fc-album-sort-row">
+                            ${this.buildDropdownHtml('gpFcAlbumSort', ALBUM_SORT_OPTIONS, this._albumSort || 'recent', 'Sort albums')}
+                            <button type="button" class="gp-fc-icon-btn ${this._albumSortDir === 'asc' ? 'is-asc' : ''}" id="gpFcAlbumSortDir" title="Invert album sort">${SWAP_VERT_SVG}</button>
+                        </div>
+                    </div>
+                    <div class="gp-fc-rm-matches gp-fc-album-list" id="gpFcAlbumList">
+                        <div class="gp-fc-album-loading">${SPINNER_SVG}<span>Loading albums...</span></div>
+                    </div>
+                    <div class="gp-fc-modal-footer">
+                        <button type="button" class="gp-fc-pill-btn is-ghost" data-action="cancel">Cancel</button>
+                    </div>
+                </div>
+            `;
+
+            const searchEl = overlay.querySelector('#gpFcAlbumSearch');
+            const listEl = overlay.querySelector('#gpFcAlbumList');
+
+            const renderAlbums = () => {
+                if (isLoading) {
+                    listEl.innerHTML = `<div class="gp-fc-album-loading">${SPINNER_SVG}<span>Loading albums...</span></div>`;
+                    return;
+                }
+                if (loadError) {
+                    listEl.innerHTML = `<div class="gp-fc-rm-empty">Failed to load albums: ${escapeHtml(loadError)}</div>`;
+                    return;
+                }
+                const needle = (searchEl.value || '').trim().toLowerCase();
+                let filtered = needle
+                    ? albums.filter((a) => a.title.toLowerCase().includes(needle))
+                    : [...albums];
+
+                const mode = this._albumSort || 'recent';
+                const dir = this._albumSortDir === 'asc' ? 1 : -1;
+                filtered.sort((a, b) => {
+                    let cmp = 0;
+                    if (mode === 'title') {
+                        cmp = a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+                    } else if (mode === 'modified') {
+                        cmp = (a.lastModifiedMs || 0) - (b.lastModifiedMs || 0);
+                    } else {
+                        cmp = (a.lastPhotoMs || 0) - (b.lastPhotoMs || 0);
+                    }
+                    if (cmp === 0) cmp = a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+                    return cmp * dir;
+                });
+
+                listEl.innerHTML = filtered.map((a) => {
+                    const coverHtml = a.coverUrl
+                        ? `<div class="gp-fc-album-cover" style="background-image:url('${escapeHtml(a.coverUrl)}')"></div>`
+                        : `<div class="gp-fc-album-cover is-empty">${ADD_ALBUM_SVG}</div>`;
+                    return `
+                        <button type="button" class="gp-fc-rm-match gp-fc-album-item" data-album-key="${escapeHtml(a.mediaKey)}">
+                            ${coverHtml}
+                            <span class="gp-fc-rm-match-name">${escapeHtml(a.title)}</span>
+                            <span class="gp-fc-confirm-count">${a.count}</span>
+                        </button>
+                    `;
+                }).join('') || '<div class="gp-fc-rm-empty">No matching albums</div>';
+            };
+
+            // Wire album sort dropdown & direction toggle
+            const sortDd = overlay.querySelector('#gpFcAlbumSort');
+            const sortTrigger = sortDd?.querySelector('.gp-fc-dropdown-trigger');
+            const sortValLabel = sortDd?.querySelector('.gp-fc-dropdown-value');
+            sortTrigger?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const open = sortDd.classList.toggle('is-open');
+                sortTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            sortDd?.querySelectorAll('.gp-fc-dropdown-option').forEach((opt) => {
+                opt.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const nextVal = opt.getAttribute('data-value');
+                    this._albumSort = nextVal;
+                    if (sortValLabel) sortValLabel.textContent = opt.textContent.trim();
+                    sortDd.querySelectorAll('.gp-fc-dropdown-option').forEach((o) => {
+                        const active = o === opt;
+                        o.classList.toggle('is-selected', active);
+                        o.setAttribute('aria-selected', active ? 'true' : 'false');
+                    });
+                    sortDd.classList.remove('is-open');
+                    sortTrigger?.setAttribute('aria-expanded', 'false');
+                    renderAlbums();
+                });
+            });
+            overlay.querySelector('#gpFcAlbumSortDir')?.addEventListener('click', (e) => {
+                this._albumSortDir = this._albumSortDir === 'asc' ? 'desc' : 'asc';
+                e.currentTarget.classList.toggle('is-asc', this._albumSortDir === 'asc');
+                renderAlbums();
+            });
+            overlay.addEventListener('click', (e) => {
+                if (!e.target.closest('.gp-fc-dropdown')) {
+                    sortDd?.classList.remove('is-open');
+                    sortTrigger?.setAttribute('aria-expanded', 'false');
+                }
+            });
+
+            searchEl.addEventListener('input', () => renderAlbums());
+
+            const cleanup = () => {
+                window.removeEventListener('keydown', keyHandler, true);
+                overlay.remove();
+                this._activeConfirmEl = null;
+            };
+            const keyHandler = (e) => {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cleanup();
+                } else {
+                    e.stopPropagation();
+                }
+            };
+            window.addEventListener('keydown', keyHandler, true);
+            this._activeConfirmEl = overlay;
+
+            overlay.addEventListener('click', async (e) => {
+                if (e.target === overlay) return cleanup();
+                if (e.target.closest('[data-action="cancel"]')) return cleanup();
+                const albumBtn = e.target.closest('[data-album-key]');
+                if (!albumBtn) return;
+                const albumKey = albumBtn.getAttribute('data-album-key');
+                const album = albums.find((a) => a.mediaKey === albumKey);
+                if (!album) return;
+
+                const ok = await this.showSimpleConfirmModal(
+                    'Add to album?',
+                    `Add <b>${selected.length}</b> ${selected.length === 1 ? 'item' : 'items'} to <b>"${escapeHtml(album.title)}"</b>?`,
+                    'Add',
+                    false,
+                    ADD_ALBUM_SVG
+                );
+                if (!ok) return;
+
+                try {
+                    const mediaKeys = Array.from(new Set(selected.map((f) => f.mediaKey)));
+                    const res = await window.TimTools.API.makeRequest('E1Cajb', [mediaKeys, albumKey]);
+                    if (res === null) {
+                        throw new Error('Server rejected add-to-album (null RPC response)');
+                    }
+                    cleanup();
+                    this.clearBatchSelection();
+                    this.showToast(`Added ${mediaKeys.length} item(s) to "${album.title}"`);
+                } catch (err) {
+                    logger.error('Batch add-to-album failed:', err);
+                    this.showToast(`Add to album failed: ${err.message || err}`, true);
+                }
+            });
+
+            // Open modal IMMEDIATELY, then stream albums in background
+            document.body.appendChild(overlay);
+            searchEl.focus();
+
+            try {
+                let pageId = null;
+                const seen = new Set();
+                for (let page = 0; page < 10; page++) {
+                    const res = await window.TimTools.API.makeRequest('Z5xsfc', [pageId, null, null, null, 1, null, null, 100, [2], 5]);
+                    const raw = Array.isArray(res?.[0]) ? res[0] : [];
+                    for (const item of raw) {
+                        const mk = item?.[0];
+                        if (!mk || seen.has(mk)) continue;
+                        seen.add(mk);
+                        const info = item?.at(-1)?.[72930366];
+                        const rawCover = typeof item?.[1]?.[0] === 'string' ? item[1][0] : '';
+                        const coverUrl = rawCover ? `${stripUrlSuffix(rawCover)}=w96-h96-c` : '';
+                        const tsInfo = info?.[2] || [];
+                        const lastPhotoMs = Number(tsInfo?.[1] || tsInfo?.[0] || item?.[2]?.[1] || 0) || 0;
+                        const lastModifiedMs = Number(tsInfo?.[4] || tsInfo?.[5] || tsInfo?.[1] || 0) || 0;
+                        albums.push({
+                            mediaKey: mk,
+                            title: info?.[1] || 'Untitled Album',
+                            count: info?.[3] ?? 0,
+                            coverUrl,
+                            lastPhotoMs,
+                            lastModifiedMs
+                        });
+                    }
+                    pageId = res?.[1] || null;
+                    if (!pageId) break;
+                }
+            } catch (err) {
+                loadError = err.message || String(err);
             } finally {
-                btn.classList.remove('is-loading');
-                btn.innerHTML = REFRESH_SVG;
+                isLoading = false;
+                if (document.body.contains(overlay)) {
+                    renderAlbums();
+                }
+            }
+        },
+
+        resolveDedupKeyFallback: async function (mediaKey) {
+            try {
+                const info = await window.TimTools.API.makeRequest('VrseUb', [mediaKey, null, null, null, null]);
+                return info?.[0]?.[3] || null;
+            } catch (_) {
+                return null;
             }
         },
 
@@ -2237,7 +3578,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const personName = person ? person.name : '';
 
             if (this._confirmRemove) {
-                const ok = await this.showRemoveConfirmModal(personName);
+                const ok = await this.showSimpleConfirmModal(
+                    'Wrong person?',
+                    `Remove this photo from <b>${personName ? `"${escapeHtml(personName)}"` : 'this unrecognized person'}</b>?<br><small>Google Photos has no undo for this action.</small>`,
+                    'Remove',
+                    true
+                );
                 if (!ok) return;
             }
 
@@ -2245,28 +3591,22 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             triggerBtn.innerHTML = SPINNER_SVG;
 
             try {
-                let dedupKey = face.dedupKey;
-                if (!dedupKey) {
-                    const info = await window.TimTools.API.makeRequest('VrseUb', [face.mediaKey, null, null, null, null]);
-                    dedupKey = info?.[0]?.[3] || null;
-                }
+                const dedupKey = face.dedupKey || await this.resolveDedupKeyFallback(face.mediaKey);
                 if (!dedupKey) {
                     throw new Error('Could not resolve dedupKey for this photo');
                 }
 
-                const requestData = [
+                const res = await window.TimTools.API.makeRequest('h0xYQd', [
                     null,
                     [dedupKey],
                     [face.mediaKey],
                     [1, [[1]]],
                     [null, [[[[[null, face.clusterId]]]]]]
-                ];
-                const res = await window.TimTools.API.makeRequest('h0xYQd', requestData);
+                ]);
                 if (res === null) {
                     throw new Error('Server rejected removal (null RPC response)');
                 }
 
-                // Remove ALL face entries belonging to this (clusterId, mediaKey) from memory + IndexedDB
                 const toDeleteIds = this._viewerFaces
                     .filter((f) => f.clusterId === face.clusterId && f.mediaKey === face.mediaKey)
                     .map((f) => f.id);
@@ -2278,7 +3618,6 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 await this.refreshSavedSummary();
                 this.syncPeopleToolbarButton();
 
-                // Animate card removal cleanly without rebuilding entire viewer scroll
                 const targets = this._viewerEl
                     ? Array.from(this._viewerEl.querySelectorAll('.gp-fc-card[data-face-id]')).filter((el) => deleteSet.has(el.getAttribute('data-face-id')))
                     : [cardEl];
@@ -2290,7 +3629,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
                 const statsEl = this._viewerEl?.querySelector('#gpFcViewerStats');
                 if (statsEl) {
-                    statsEl.textContent = `${this._viewerFaces.length.toLocaleString()} faces · ${this._viewerPeople.length} people`;
+                    statsEl.textContent = `${this._viewerFaces.length.toLocaleString()} faces · ${this._preparedRows.length} people`;
                 }
 
                 this.showToast(`Removed from "${personName || 'Unnamed face'}" (wrong person)`);
@@ -2302,25 +3641,24 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
         },
 
-        showRemoveConfirmModal: function (personName) {
+        showSimpleConfirmModal: function (title, bodyHtml, confirmLabel = 'Confirm', isDanger = false, customIconSvg = null) {
             return new Promise((resolve) => {
-                const displayName = personName ? `"${escapeHtml(personName)}"` : 'this unrecognized person';
+                const iconSvg = customIconSvg || (isDanger ? PERSON_OFF_SVG : RECENT_ACTORS_SVG);
                 const overlay = document.createElement('div');
                 overlay.className = 'gp-fc-modal-overlay is-top';
                 overlay.setAttribute('data-gp-timtools', 'face-cropper');
                 overlay.innerHTML = `
                     <div class="gp-fc-modal-box is-compact" role="dialog" aria-modal="true">
                         <div class="gp-fc-modal-header">
-                            <div class="gp-fc-modal-icon is-danger">${PERSON_OFF_SVG}</div>
+                            <div class="gp-fc-modal-icon ${isDanger ? 'is-danger' : ''}">${iconSvg}</div>
                             <div>
-                                <h2 class="gp-fc-modal-title">Wrong person?</h2>
-                                <p class="gp-fc-modal-subtitle">Remove this photo from <b>${displayName}</b></p>
+                                <h2 class="gp-fc-modal-title">${escapeHtml(title)}</h2>
                             </div>
                         </div>
-                        <p class="gp-fc-confirm-note">Google Photos has no undo for this action. On European accounts, a removed face cannot be manually re-added to the cluster.</p>
+                        <p class="gp-fc-confirm-note gp-fc-confirm-html">${bodyHtml}</p>
                         <div class="gp-fc-modal-footer">
                             <button type="button" class="gp-fc-pill-btn is-ghost" data-action="cancel">Cancel</button>
-                            <button type="button" class="gp-fc-pill-btn is-danger" data-action="confirm">Remove</button>
+                            <button type="button" class="gp-fc-pill-btn ${isDanger ? 'is-danger' : 'is-primary'}" data-action="confirm">${escapeHtml(confirmLabel)}</button>
                         </div>
                     </div>
                 `;
