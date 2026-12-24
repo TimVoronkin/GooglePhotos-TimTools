@@ -705,7 +705,52 @@ html.gp-timtools-theme-light .gp-fc-confirm-note code {
     gap: 10px;
 }
 
-/* Progress Modal */
+/* Progress Modal (Two-tier) */
+.gp-fc-progress-box {
+    max-width: 520px;
+}
+
+.gp-fc-prog-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.gp-fc-prog-person-block {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html.gp-theme-light .gp-fc-prog-person-block,
+html.gp-timtools-theme-light .gp-fc-prog-person-block {
+    border-top-color: rgba(0, 0, 0, 0.08);
+}
+
+.gp-fc-prog-person-name {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: inherit;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gp-fc-prog-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: #9aa0a6;
+    font-variant-numeric: tabular-nums;
+}
+
+.gp-fc-prog-total-pct,
+.gp-fc-prog-person-pct {
+    font-weight: 600;
+    color: var(--gp-active-accent, #A8C7FA);
+    min-width: 34px;
+}
+
 .gp-fc-prog-bar {
     width: 100%;
     height: 8px;
@@ -726,21 +771,46 @@ html.gp-timtools-theme-light .gp-fc-prog-bar {
     transition: width 0.2s ease;
 }
 
-.gp-fc-prog-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 12.5px;
-    color: #9aa0a6;
-}
-
-.gp-fc-prog-stats b {
-    color: inherit;
-}
-
 .gp-fc-prog-eta {
+    margin-left: auto;
     font-size: 12px;
-    color: #80868b;
+    color: #9aa0a6;
+    white-space: nowrap;
+}
+
+/* Non-blocking Retry Banner */
+.gp-fc-retry-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    background: rgba(234, 67, 53, 0.14);
+    border-bottom: 1px solid rgba(242, 139, 130, 0.35);
+    color: #f28b82;
+    font-size: 13px;
+    flex-shrink: 0;
+    z-index: 19;
+}
+
+html.gp-theme-light .gp-fc-retry-banner,
+html.gp-timtools-theme-light .gp-fc-retry-banner {
+    background: rgba(217, 48, 37, 0.08);
+    border-bottom-color: rgba(217, 48, 37, 0.25);
+    color: #c5221f;
+}
+
+.gp-fc-retry-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.gp-fc-retry-banner .gp-fc-pill-btn {
+    height: 28px;
+    padding: 0 12px;
+    font-size: 12px;
 }
 
 /* ── Full-Screen Results Viewer ── */
@@ -1390,6 +1460,7 @@ html.gp-timtools-theme-light .gp-fc-person-edit-btn:hover {
     left: 0;
     right: 0;
     box-sizing: border-box;
+    contain: layout style;
 }
 
 html.gp-theme-light .gp-fc-table-row,

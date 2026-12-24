@@ -15,9 +15,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         };
 
     const DB_NAME = 'gp_timtools_face_cropper_db';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const STORE_SNAPSHOTS = 'snapshots';
     const STORE_FACES = 'faces';
+    const STORE_SCANNED = 'scanned_items';
     const SNAPSHOT_KEY = 'latest';
     const CONCURRENCY = 6;
     const SAVE_INTERVAL = 50;
@@ -256,8 +257,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         const s = Math.round(sec);
         if (s < 60) return `${s}s`;
         const m = Math.floor(s / 60);
-        const r = s % 60;
-        return r > 0 ? `${m}m ${r}s` : `${m}m`;
+        const remS = s % 60;
+        if (m < 60) {
+            return remS > 0 ? `${m}m ${remS}s` : `${m}m`;
+        }
+        const h = Math.floor(m / 60);
+        const remM = m % 60;
+        const parts = [`${h}h`];
+        if (remM > 0) parts.push(`${remM}m`);
+        if (remS > 0) parts.push(`${remS}s`);
+        return parts.join(' ');
+    }
+
+    function formatCount(n) {
+        return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
     }
 
     function getResolutionTier(px) {
@@ -283,6 +296,10 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     if (!db.objectStoreNames.contains(STORE_FACES)) {
                         const store = db.createObjectStore(STORE_FACES, { keyPath: 'id' });
                         store.createIndex('clusterId', 'clusterId', { unique: false });
+                    }
+                    if (!db.objectStoreNames.contains(STORE_SCANNED)) {
+                        const scannedStore = db.createObjectStore(STORE_SCANNED, { keyPath: 'id' });
+                        scannedStore.createIndex('clusterId', 'clusterId', { unique: false });
                     }
                 };
                 req.onsuccess = () => resolve(req.result);
@@ -352,12 +369,39 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             });
         },
 
+        getAllScanned: async function () {
+            const db = await this.open();
+            if (!db.objectStoreNames.contains(STORE_SCANNED)) return [];
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_SCANNED, 'readonly');
+                const req = tx.objectStore(STORE_SCANNED).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        },
+
+        putScanned: async function (records) {
+            if (!Array.isArray(records) || records.length === 0) return;
+            const db = await this.open();
+            if (!db.objectStoreNames.contains(STORE_SCANNED)) return;
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_SCANNED, 'readwrite');
+                const store = tx.objectStore(STORE_SCANNED);
+                for (const r of records) {
+                    store.put(r);
+                }
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+            });
+        },
+
         clearAll: async function () {
             const db = await this.open();
+            const stores = [STORE_SNAPSHOTS, STORE_FACES];
+            if (db.objectStoreNames.contains(STORE_SCANNED)) stores.push(STORE_SCANNED);
             return new Promise((resolve, reject) => {
-                const tx = db.transaction([STORE_SNAPSHOTS, STORE_FACES], 'readwrite');
-                tx.objectStore(STORE_SNAPSHOTS).clear();
-                tx.objectStore(STORE_FACES).clear();
+                const tx = db.transaction(stores, 'readwrite');
+                for (const s of stores) tx.objectStore(s).clear();
                 tx.oncomplete = () => resolve();
                 tx.onerror = () => reject(tx.error);
             });
@@ -423,6 +467,11 @@ window.TimTools.Modules = window.TimTools.Modules || {};
         _albumSort: 'recent',         // 'recent' | 'modified' | 'title'
         _albumSortDir: 'desc',        // 'asc' | 'desc'
         _sizeResizeRafId: null,
+        _sizeAnchor: null,
+        _rowTableState: null,         // live in-place controller for Rows mode
+        _failedScanTasks: null,       // { failedClusters: [], failedItems: [], includeVideos: true }
+        _lastScanItemsPerSec: 25,
+        _overscanProfile: null,
         _peopleOrderIds: [],          // frozen vertical cluster order until user re-sorts or refreshes
         _unnamedColor: '#FF5252',
 
@@ -559,6 +608,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         faceCount: snap.faceCount || 0,
                         savedAt: snap.savedAt || 0
                     };
+                    if (Number.isFinite(snap.lastScanItemsPerSec) && snap.lastScanItemsPerSec > 0) {
+                        this._lastScanItemsPerSec = snap.lastScanItemsPerSec;
+                    }
                 } else {
                     this._hasSavedSnapshot = false;
                     this._savedSummary = null;
@@ -1093,10 +1145,23 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
             const savedSnap = await CropperDB.getSnapshot().catch(() => null);
             const hasExisting = Boolean(savedSnap && savedSnap.faceCount > 0);
+            const initialSpeed = (savedSnap && Number.isFinite(savedSnap.lastScanItemsPerSec) && savedSnap.lastScanItemsPerSec > 0)
+                ? savedSnap.lastScanItemsPerSec
+                : (this._lastScanItemsPerSec || 25);
+
+            const countItemsForResult = (result, includeVideos) => {
+                if (!result || !Array.isArray(result.items)) return 0;
+                if (includeVideos) return result.items.length;
+                let n = 0;
+                for (const it of result.items) {
+                    if (it.mediaType !== 'video') n++;
+                }
+                return n;
+            };
 
             const listHtml = selectedPeople.map((p) => {
                 const cached = this._prefetchedClusterItems.get(p.clusterId);
-                const countText = cached ? String(cached.items.length) : '...';
+                const countText = cached ? formatCount(countItemsForResult(cached, true)) : '...';
                 return `
                     <div class="gp-fc-confirm-person" data-cluster-id="${escapeHtml(p.clusterId)}">
                         <div class="gp-fc-confirm-avatar" style="background-image: url('${escapeHtml(p.avatarUrl)}')"></div>
@@ -1114,8 +1179,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     <div class="gp-fc-modal-header">
                         <div class="gp-fc-modal-icon">${RECENT_ACTORS_SVG}</div>
                         <div>
-                            <h2 class="gp-fc-modal-title" id="gp-fc-confirm-title">Scan ${selectedPeople.length} ${selectedPeople.length === 1 ? 'person' : 'people'}</h2>
-                            <p class="gp-fc-modal-subtitle" id="gpFcConfirmSubtitle">Counting photos...</p>
+                            <h2 class="gp-fc-modal-title" id="gp-fc-confirm-title">Scan ${formatCount(selectedPeople.length)} ${selectedPeople.length === 1 ? 'person' : 'people'}</h2>
+                            <p class="gp-fc-modal-subtitle" id="gpFcConfirmSubtitle">Counting items...</p>
                         </div>
                     </div>
 
@@ -1123,16 +1188,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         ${listHtml}
                     </div>
 
-                    ${hasExisting ? `
                     <div class="gp-fc-confirm-controls">
+                        <label class="gp-fc-checkbox-row">
+                            <input type="checkbox" id="gpFcIncludeVideos" checked>
+                            <span>Include video thumbnails (uses static poster frame)</span>
+                        </label>
+                        ${hasExisting ? `
                         <label class="gp-fc-checkbox-row">
                             <input type="checkbox" id="gpFcIncrementalCheck" checked>
                             <span>Reuse cached face boxes from previous scan (faster)</span>
-                        </label>
-                    </div>` : ''}
+                        </label>` : ''}
+                    </div>
 
                     <p class="gp-fc-confirm-note">
-                        Next: fetches each cluster's photo list (<code>EzkLib</code>), skips videos, scans face bounding boxes (<code>fDcn4b</code>), and saves lightweight metadata locally in <b>IndexedDB</b> so you can reopen instantly after reload. Crop margin, sorting, and badges can be adjusted live in the viewer.
+                        Next: fetches each cluster's item list (<code>EzkLib</code>), scans face bounding boxes (<code>fDcn4b</code>), and saves lightweight metadata locally in <b>IndexedDB</b> so you can reopen instantly after reload. Crop margin, sorting, and badges can be adjusted live in the viewer.
                     </p>
 
                     <div class="gp-fc-modal-footer">
@@ -1142,9 +1211,39 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 </div>
             `;
 
+            const includeVideosCheck = overlay.querySelector('#gpFcIncludeVideos');
             const incrementalCheck = overlay.querySelector('#gpFcIncrementalCheck');
             const subtitleEl = overlay.querySelector('#gpFcConfirmSubtitle');
             let modalCancelled = false;
+            let countedPeople = 0;
+            let errorPeople = 0;
+            let nextIdx = 0;
+
+            const recalcCounts = () => {
+                if (modalCancelled) return;
+                const includeVideos = includeVideosCheck ? Boolean(includeVideosCheck.checked) : true;
+                let totalItems = 0;
+                for (const p of selectedPeople) {
+                    const result = this._prefetchedClusterItems.get(p.clusterId);
+                    if (result) {
+                        const c = countItemsForResult(result, includeVideos);
+                        totalItems += c;
+                        const row = overlay.querySelector(`.gp-fc-confirm-person[data-cluster-id="${CSS.escape(p.clusterId)}"] .gp-fc-confirm-count`);
+                        if (row) row.textContent = formatCount(c);
+                    }
+                }
+                const estSeconds = totalItems > 0 ? Math.max(1, Math.round(totalItems / initialSpeed)) : 0;
+                const errText = errorPeople > 0 ? ` · ${formatCount(errorPeople)} failed` : '';
+                if (countedPeople < selectedPeople.length) {
+                    subtitleEl.innerHTML = `<b>${formatCount(totalItems)}</b> items so far (${formatCount(countedPeople)}/${formatCount(selectedPeople.length)})${errText}${estSeconds ? ` · est. ~${formatDuration(estSeconds)}` : ''}`;
+                } else {
+                    subtitleEl.innerHTML = `<b>${formatCount(totalItems)}</b> items total${errText}${estSeconds ? ` · est. ~${formatDuration(estSeconds)}` : ''}`;
+                }
+            };
+
+            if (includeVideosCheck) {
+                includeVideosCheck.addEventListener('change', recalcCounts);
+            }
 
             const cleanup = () => {
                 modalCancelled = true;
@@ -1177,33 +1276,15 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     cleanup();
                 } else if (action === 'start') {
                     const incremental = incrementalCheck ? Boolean(incrementalCheck.checked) : false;
+                    const includeVideos = includeVideosCheck ? Boolean(includeVideosCheck.checked) : true;
                     cleanup();
                     this.exitSelectionMode();
-                    this.startScanning(selectedPeople, { incremental });
+                    this.startScanning(selectedPeople, { incremental, includeVideos });
                 }
             });
 
             document.body.appendChild(overlay);
             overlay.querySelector('[data-action="start"]').focus();
-
-            // Fetch real photo counts via EzkLib (and cache them for startScanning!)
-            let countedPeople = 0;
-            let errorPeople = 0;
-            let totalPhotos = 0;
-            let totalSkippedVideos = 0;
-            let nextIdx = 0;
-
-            const updateSummary = () => {
-                if (modalCancelled || !subtitleEl) return;
-                const estSeconds = totalPhotos > 0 ? Math.max(1, Math.round(totalPhotos / 25)) : 0;
-                const vidText = totalSkippedVideos > 0 ? ` · ${totalSkippedVideos} videos skipped` : '';
-                const errText = errorPeople > 0 ? ` · ${errorPeople} failed` : '';
-                if (countedPeople < selectedPeople.length) {
-                    subtitleEl.innerHTML = `<b>${totalPhotos.toLocaleString()}</b> photos so far (${countedPeople}/${selectedPeople.length})${errText}${estSeconds ? ` · est. ~${formatDuration(estSeconds)}` : ''}`;
-                } else {
-                    subtitleEl.innerHTML = `<b>${totalPhotos.toLocaleString()}</b> photos total${vidText}${errText}${estSeconds ? ` · est. ~${formatDuration(estSeconds)}` : ''}`;
-                }
-            };
 
             const countWorker = async () => {
                 while (nextIdx < selectedPeople.length && !modalCancelled) {
@@ -1226,23 +1307,19 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         }
                     }
                     countedPeople++;
-                    if (result) {
-                        totalPhotos += result.items.length;
-                        totalSkippedVideos += result.skippedVideos;
-                    }
                     if (!modalCancelled) {
-                        const row = overlay.querySelector(`.gp-fc-confirm-person[data-cluster-id="${CSS.escape(p.clusterId)}"] .gp-fc-confirm-count`);
-                        if (row) {
-                            row.textContent = result ? String(result.items.length) : 'err';
+                        if (!result) {
+                            const row = overlay.querySelector(`.gp-fc-confirm-person[data-cluster-id="${CSS.escape(p.clusterId)}"] .gp-fc-confirm-count`);
+                            if (row) row.textContent = 'err';
                         }
-                        updateSummary();
+                        recalcCounts();
                     }
                     await new Promise((r) => setTimeout(r, 60));
                 }
             };
 
             const workers = Array.from({ length: Math.min(3, selectedPeople.length) }, () => countWorker());
-            Promise.all(workers).then(() => updateSummary());
+            Promise.all(workers).then(() => recalcCounts());
         },
 
         // ── RPC Fetchers (EzkLib + fDcn4b) ───────────────────────────
@@ -1250,7 +1327,6 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const items = [];
             const seen = new Set();
             let pageToken = null;
-            let skippedVideos = 0;
             const MAX_PAGES = 60;
 
             for (let page = 0; page < MAX_PAGES; page++) {
@@ -1263,12 +1339,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     const mediaKey = entry?.[0];
                     if (typeof mediaKey !== 'string' || !mediaKey || seen.has(mediaKey)) continue;
                     seen.add(mediaKey);
-                    // Video metadata sits in extension map "76647426"
-                    const extMap = entry?.[15];
-                    if (extMap && extMap['76647426']) {
-                        skippedVideos++;
-                        continue;
-                    }
+                    // Video metadata sits in extension map "76647426" (validate structure to avoid false positives)
+                    const videoMeta = entry?.[15]?.['76647426'];
+                    const isVideo = Array.isArray(videoMeta) && videoMeta.length > 0;
                     const imgInfo = Array.isArray(entry?.[1]) ? entry[1] : [];
                     const baseUrl = typeof imgInfo[0] === 'string' ? imgInfo[0] : '';
                     const width = typeof imgInfo[1] === 'number' ? imgInfo[1] : 0;
@@ -1282,14 +1355,15 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         timestampMs: typeof entry?.[2] === 'number' ? entry[2] : 0,
                         dedupKey: typeof entry?.[3] === 'string' ? entry[3] : null,
                         tzOffsetMs: typeof entry?.[4] === 'number' ? entry[4] : 0,
-                        isArchived: entry?.[13] === true
+                        isArchived: entry?.[13] === true,
+                        mediaType: isVideo ? 'video' : 'photo'
                     });
                 }
                 const nextToken = typeof resp?.[1] === 'string' && resp[1] ? resp[1] : null;
                 if (!nextToken || list.length === 0) break;
                 pageToken = nextToken;
             }
-            return { items, skippedVideos };
+            return { items };
         },
 
         // Extract bounding boxes belonging strictly to target clusterId from fDcn4b payload
@@ -1338,7 +1412,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return { boxes, width, height, dedupKey, otherPeopleCount, fileExt };
         },
 
-        // ── Scanning Engine with Progress Modal & Pause/Stop ─────────
+        // ── Scanning Engine with Two-Tier Monotonic Progress Modal & Pause/Stop ──
         startScanning: async function (selectedPeople, options = {}) {
             if (this._isScanning) return;
             this._isScanning = true;
@@ -1346,86 +1420,147 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             this._scanStopped = false;
 
             const incremental = Boolean(options.incremental);
+            const includeVideos = options.includeVideos !== false;
+            const retryOnlyItems = options.retryOnlyItems || null; // Map<clusterId, Array<item>> when retrying failed items
+            const isRetryRun = Boolean(retryOnlyItems);
+
             const cachedFacesByClusterMedia = new Map();
-            if (incremental) {
+            const scannedByClusterMedia = new Map();
+            if (incremental || isRetryRun) {
                 try {
-                    const existingFaces = await CropperDB.getAllFaces();
+                    const [existingFaces, existingScanned] = await Promise.all([
+                        CropperDB.getAllFaces(),
+                        CropperDB.getAllScanned()
+                    ]);
                     for (const f of existingFaces) {
                         const k = `${f.clusterId}|${f.mediaKey}`;
                         if (!cachedFacesByClusterMedia.has(k)) cachedFacesByClusterMedia.set(k, []);
                         cachedFacesByClusterMedia.get(k).push(f);
                     }
+                    for (const s of existingScanned) {
+                        if (s && s.id && s.scanned) {
+                            scannedByClusterMedia.set(s.id, s);
+                        }
+                    }
                 } catch (err) {
-                    logger.warn('Could not load cached faces for incremental scan:', err);
+                    logger.warn('Could not load cached data for incremental scan:', err);
                 }
             } else {
                 await CropperDB.clearAll().catch(() => {});
             }
 
             this.openProgressModal(selectedPeople.length);
-            const resultPeople = [];
-            const allFaces = [];
+            const resultPeople = isRetryRun ? [...this._viewerPeople] : [];
+            const allFaces = isRetryRun ? [...this._viewerFaces] : [];
             let pendingSaveBatch = [];
-            let totalVideosSkipped = 0;
-            let totalErrors = 0;
-            let totalPhotosProcessed = 0;
-            let totalPhotosPlanned = 0;
+            let pendingScannedBatch = [];
+            const failedClusters = [];
+            const failedItems = [];
+            let totalItemsProcessed = 0;
+            let totalItemsPlanned = 0;
             let reusedCount = 0;
+            let maxTotalPctShown = 0;
             const scanStartAt = performance.now();
 
-            const updateUI = (phase, personIdx, personName, pDone, pTotal) => {
-                if (!this._progressOverlayEl) return;
-                const phaseEl = this._progressOverlayEl.querySelector('.gp-fc-prog-phase');
-                const barEl = this._progressOverlayEl.querySelector('.gp-fc-prog-bar-fill');
-                const statsEl = this._progressOverlayEl.querySelector('.gp-fc-prog-stats');
-                const etaEl = this._progressOverlayEl.querySelector('.gp-fc-prog-eta');
-                if (phaseEl) phaseEl.textContent = phase;
+            const getFilteredItems = (mediaResult) => {
+                if (!mediaResult || !Array.isArray(mediaResult.items)) return [];
+                return includeVideos
+                    ? mediaResult.items
+                    : mediaResult.items.filter((it) => it.mediaType !== 'video');
+            };
 
-                let pct = 0;
-                if (pTotal > 0 && selectedPeople.length > 0) {
-                    pct = Math.round((((personIdx) + (pDone / pTotal)) / selectedPeople.length) * 100);
-                } else if (selectedPeople.length > 0) {
-                    pct = Math.round((personIdx / selectedPeople.length) * 100);
-                }
-                if (barEl) barEl.style.width = `${Math.max(2, Math.min(100, pct))}%`;
-                if (statsEl) {
-                    statsEl.innerHTML = `
-                        <span>People: <b>${Math.min(personIdx + 1, selectedPeople.length)}/${selectedPeople.length}</b></span>
-                        <span>Faces: <b>${allFaces.length}</b></span>
-                        <span>Videos skipped: <b>${totalVideosSkipped}</b></span>
-                        ${reusedCount > 0 ? `<span>Cached: <b>${reusedCount}</b></span>` : ''}
-                        ${totalErrors > 0 ? `<span>Errors: <b>${totalErrors}</b></span>` : ''}
-                    `;
-                }
-                if (etaEl) {
-                    const elapsedSec = (performance.now() - scanStartAt) / 1000;
-                    const scannedFresh = totalPhotosProcessed - reusedCount;
-                    // Estimate remaining photos across ALL selected people using prefetched counts or average
-                    let knownRemaining = Math.max(0, pTotal - pDone);
-                    let unknownPeople = 0;
-                    let knownPeopleSum = totalPhotosPlanned;
-                    let knownPeopleCnt = personIdx + 1;
-                    for (let k = personIdx + 1; k < selectedPeople.length; k++) {
-                        const pf = this._prefetchedClusterItems.get(selectedPeople[k].clusterId);
-                        if (pf) {
-                            knownRemaining += pf.items.length;
-                            knownPeopleSum += pf.items.length;
-                            knownPeopleCnt++;
-                        } else {
-                            unknownPeople++;
-                        }
+            const estimateTotalItemsAll = (personIdx, curTotal) => {
+                let knownSum = totalItemsPlanned;
+                let knownCnt = personIdx + 1;
+                let estRemaining = Math.max(0, curTotal);
+                // Subtract already counted current person from knownSum (it's already in totalItemsPlanned)
+                let estTotal = 0;
+                for (let k = 0; k < selectedPeople.length; k++) {
+                    const p = selectedPeople[k];
+                    if (isRetryRun && retryOnlyItems.has(p.clusterId)) {
+                        estTotal += retryOnlyItems.get(p.clusterId).length;
+                        continue;
                     }
-                    const avgPerPerson = knownPeopleCnt > 0 ? (knownPeopleSum / knownPeopleCnt) : 0;
-                    const estTotalRemainingPhotos = knownRemaining + Math.round(unknownPeople * avgPerPerson);
-
-                    if (scannedFresh >= 6 && pTotal > 0) {
-                        const rate = scannedFresh / Math.max(0.5, elapsedSec);
-                        const remCluster = Math.max(0, pTotal - pDone) / rate;
-                        const remTotal = estTotalRemainingPhotos / rate;
-                        const approxPrefix = unknownPeople > 0 ? '~' : '';
-                        etaEl.textContent = `"${personName || 'Unnamed face'}": ${pDone}/${pTotal} (~${formatDuration(remCluster)}) · Total left: ${approxPrefix}${formatDuration(remTotal)}`;
+                    const pf = this._prefetchedClusterItems.get(p.clusterId);
+                    if (pf) {
+                        const c = getFilteredItems(pf).length;
+                        estTotal += c;
+                        if (k > personIdx) {
+                            knownSum += c;
+                            knownCnt++;
+                        }
+                    } else if (typeof p.approxCount === 'number' && p.approxCount > 0) {
+                        estTotal += p.approxCount;
+                        knownSum += p.approxCount;
+                        knownCnt++;
                     } else {
-                        etaEl.textContent = `"${personName || 'Unnamed face'}": ${pDone}/${pTotal} photos`;
+                        const avg = knownCnt > 0 ? (knownSum / knownCnt) : Math.max(1, estRemaining);
+                        estTotal += Math.round(avg);
+                    }
+                }
+                return Math.max(totalItemsProcessed, estTotal, 1);
+            };
+
+            const updateUI = (personIdx, personName, pDone, pTotal) => {
+                if (!this._progressOverlayEl) return;
+                const titleEl = this._progressOverlayEl.querySelector('.gp-fc-prog-title');
+                const totalPctEl = this._progressOverlayEl.querySelector('.gp-fc-prog-total-pct');
+                const totalCountEl = this._progressOverlayEl.querySelector('.gp-fc-prog-total-count');
+                const totalEtaEl = this._progressOverlayEl.querySelector('.gp-fc-prog-total-eta');
+                const totalBarEl = this._progressOverlayEl.querySelector('.gp-fc-prog-total-fill');
+
+                const personBlock = this._progressOverlayEl.querySelector('.gp-fc-prog-person-block');
+                const personNameEl = this._progressOverlayEl.querySelector('.gp-fc-prog-person-name');
+                const personPctEl = this._progressOverlayEl.querySelector('.gp-fc-prog-person-pct');
+                const personCountEl = this._progressOverlayEl.querySelector('.gp-fc-prog-person-count');
+                const personEtaEl = this._progressOverlayEl.querySelector('.gp-fc-prog-person-eta');
+                const personBarEl = this._progressOverlayEl.querySelector('.gp-fc-prog-person-fill');
+
+                const estTotalItems = estimateTotalItemsAll(personIdx, pTotal);
+                const rawTotalPct = Math.min(100, Math.round((totalItemsProcessed / estTotalItems) * 100));
+                if (rawTotalPct > maxTotalPctShown) {
+                    maxTotalPctShown = rawTotalPct;
+                }
+                const displayTotalPct = maxTotalPctShown;
+
+                const elapsedSec = (performance.now() - scanStartAt) / 1000;
+                const scannedFresh = Math.max(0, totalItemsProcessed - reusedCount);
+                const rate = (scannedFresh >= 6 && elapsedSec >= 0.4)
+                    ? (scannedFresh / elapsedSec)
+                    : (this._lastScanItemsPerSec || 25);
+
+                const totalRemSec = Math.max(0, estTotalItems - totalItemsProcessed) / Math.max(0.1, rate);
+                const personRemSec = pTotal > 0 ? Math.max(0, pTotal - pDone) / Math.max(0.1, rate) : 0;
+
+                if (titleEl) {
+                    const pLabel = selectedPeople.length === 1 ? 'person' : 'people';
+                    titleEl.textContent = `Scanning ${formatCount(selectedPeople.length)} ${pLabel} (${formatCount(estTotalItems)} items in total)...`;
+                }
+                if (totalPctEl) totalPctEl.textContent = `${displayTotalPct}%`;
+                if (totalCountEl) {
+                    totalCountEl.textContent = `${formatCount(Math.min(personIdx + 1, selectedPeople.length))}/${formatCount(selectedPeople.length)} people`;
+                }
+                if (totalEtaEl) {
+                    totalEtaEl.textContent = scannedFresh >= 6
+                        ? `total left: ~${formatDuration(totalRemSec)}`
+                        : 'total left: calculating...';
+                }
+                if (totalBarEl) totalBarEl.style.width = `${Math.max(1, displayTotalPct)}%`;
+
+                if (personBlock) {
+                    const showPerson = selectedPeople.length > 1;
+                    personBlock.style.display = showPerson ? '' : 'none';
+                    if (showPerson) {
+                        const pPct = pTotal > 0 ? Math.min(100, Math.round((pDone / pTotal) * 100)) : 0;
+                        if (personNameEl) personNameEl.textContent = `Now processing ${personName || 'Unnamed face'}`;
+                        if (personPctEl) personPctEl.textContent = `${pPct}%`;
+                        if (personCountEl) personCountEl.textContent = `${formatCount(pDone)}/${formatCount(pTotal)} items`;
+                        if (personEtaEl) {
+                            personEtaEl.textContent = scannedFresh >= 6
+                                ? `left: ~${formatDuration(personRemSec)}`
+                                : 'left: calculating...';
+                        }
+                        if (personBarEl) personBarEl.style.width = `${Math.max(1, pPct)}%`;
                     }
                 }
             };
@@ -1433,6 +1568,21 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const waitWhilePaused = async () => {
                 while (this._scanPaused && !this._scanStopped) {
                     await new Promise((r) => setTimeout(r, 150));
+                }
+            };
+
+            const flushBatches = async (force = false) => {
+                if (force || pendingSaveBatch.length >= SAVE_INTERVAL) {
+                    if (pendingSaveBatch.length > 0) {
+                        const chunk = pendingSaveBatch.splice(0, pendingSaveBatch.length);
+                        await CropperDB.putFaces(chunk).catch(() => {});
+                    }
+                }
+                if (force || pendingScannedBatch.length >= SAVE_INTERVAL) {
+                    if (pendingScannedBatch.length > 0) {
+                        const sChunk = pendingScannedBatch.splice(0, pendingScannedBatch.length);
+                        await CropperDB.putScanned(sChunk).catch(() => {});
+                    }
                 }
             };
 
@@ -1444,53 +1594,67 @@ window.TimTools.Modules = window.TimTools.Modules || {};
 
                     const person = selectedPeople[pi];
                     const displayName = person.name || 'Unnamed face';
-                    updateUI(`Fetching photo list for "${displayName}" (${pi + 1}/${selectedPeople.length})...`, pi, displayName, 0, 1);
+                    updateUI(pi, displayName, 0, 1);
 
-                    let mediaResult = this._prefetchedClusterItems.get(person.clusterId) || null;
-                    if (!mediaResult) {
-                        try {
-                            mediaResult = await this.fetchClusterMediaItems(person.clusterId);
-                            this._prefetchedClusterItems.set(person.clusterId, mediaResult);
-                        } catch (err) {
-                            await new Promise((r) => setTimeout(r, 500));
+                    let items = [];
+                    if (isRetryRun && retryOnlyItems.has(person.clusterId)) {
+                        items = retryOnlyItems.get(person.clusterId);
+                    } else {
+                        let mediaResult = this._prefetchedClusterItems.get(person.clusterId) || null;
+                        if (!mediaResult) {
                             try {
                                 mediaResult = await this.fetchClusterMediaItems(person.clusterId);
                                 this._prefetchedClusterItems.set(person.clusterId, mediaResult);
-                            } catch (err2) {
-                                logger.error(`EzkLib failed for [${person.clusterId}]:`, err2);
-                                totalErrors++;
-                                resultPeople.push({
-                                    clusterId: person.clusterId,
-                                    name: person.name || '',
-                                    avatarBaseUrl: person.avatarBaseUrl || '',
-                                    avatarUrl: person.avatarUrl || '',
-                                    photoCount: 0,
-                                    lastTs: person.lastTs || 0
-                                });
-                                continue;
+                            } catch (err) {
+                                await new Promise((r) => setTimeout(r, 500));
+                                try {
+                                    mediaResult = await this.fetchClusterMediaItems(person.clusterId);
+                                    this._prefetchedClusterItems.set(person.clusterId, mediaResult);
+                                } catch (err2) {
+                                    logger.error(`EzkLib failed for [${person.clusterId}]:`, err2);
+                                    failedClusters.push(person);
+                                    if (!resultPeople.some((p) => p.clusterId === person.clusterId)) {
+                                        resultPeople.push({
+                                            clusterId: person.clusterId,
+                                            name: person.name || '',
+                                            avatarBaseUrl: person.avatarBaseUrl || '',
+                                            avatarUrl: person.avatarUrl || '',
+                                            accountPair: person.accountPair || null,
+                                            entityId: person.entityId || null,
+                                            photoCount: 0,
+                                            lastTs: person.lastTs || 0
+                                        });
+                                    }
+                                    continue;
+                                }
                             }
                         }
+                        items = getFilteredItems(mediaResult);
                     }
 
-                    const items = mediaResult.items;
-                    totalVideosSkipped += mediaResult.skippedVideos;
-                    totalPhotosPlanned += items.length;
+                    totalItemsPlanned += items.length;
 
                     let latestTs = person.lastTs || 0;
                     for (const it of items) {
                         if (it.timestampMs > latestTs) latestTs = it.timestampMs;
                     }
 
-                    resultPeople.push({
-                        clusterId: person.clusterId,
-                        name: person.name || '',
-                        avatarBaseUrl: person.avatarBaseUrl || '',
-                        avatarUrl: person.avatarUrl || '',
-                        accountPair: person.accountPair || null,
-                        entityId: person.entityId || null,
-                        photoCount: items.length,
-                        lastTs: latestTs
-                    });
+                    const existingPersonIdx = resultPeople.findIndex((p) => p.clusterId === person.clusterId);
+                    if (existingPersonIdx === -1) {
+                        resultPeople.push({
+                            clusterId: person.clusterId,
+                            name: person.name || '',
+                            avatarBaseUrl: person.avatarBaseUrl || '',
+                            avatarUrl: person.avatarUrl || '',
+                            accountPair: person.accountPair || null,
+                            entityId: person.entityId || null,
+                            photoCount: items.length,
+                            lastTs: latestTs
+                        });
+                    } else if (!isRetryRun) {
+                        resultPeople[existingPersonIdx].photoCount = items.length;
+                        resultPeople[existingPersonIdx].lastTs = Math.max(resultPeople[existingPersonIdx].lastTs || 0, latestTs);
+                    }
 
                     let doneInPerson = 0;
                     let nextIndex = 0;
@@ -1498,24 +1662,34 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     const toFetch = [];
                     for (const it of items) {
                         const cacheKey = `${person.clusterId}|${it.mediaKey}`;
-                        if (incremental && cachedFacesByClusterMedia.has(cacheKey)) {
-                            const reused = cachedFacesByClusterMedia.get(cacheKey).map((f) => ({
-                                ...f,
-                                baseUrl: it.baseUrl, // keep fresh URL from EzkLib
-                                dedupKey: it.dedupKey || f.dedupKey,
-                                isArchived: Boolean(it.isArchived)
-                            }));
-                            allFaces.push(...reused);
-                            pendingSaveBatch.push(...reused);
-                            reusedCount++;
-                            totalPhotosProcessed++;
-                            doneInPerson++;
-                        } else {
-                            toFetch.push(it);
+                        if (incremental && !isRetryRun) {
+                            if (cachedFacesByClusterMedia.has(cacheKey)) {
+                                const reused = cachedFacesByClusterMedia.get(cacheKey).map((f) => ({
+                                    ...f,
+                                    baseUrl: it.baseUrl, // keep fresh URL from EzkLib
+                                    dedupKey: it.dedupKey || f.dedupKey,
+                                    isArchived: Boolean(it.isArchived),
+                                    mediaType: f.mediaType || it.mediaType || 'photo'
+                                }));
+                                allFaces.push(...reused);
+                                pendingSaveBatch.push(...reused);
+                                reusedCount++;
+                                totalItemsProcessed++;
+                                doneInPerson++;
+                                continue;
+                            }
+                            if (scannedByClusterMedia.has(cacheKey)) {
+                                // Already scanned with valid 200 OK and 0 matching face boxes
+                                reusedCount++;
+                                totalItemsProcessed++;
+                                doneInPerson++;
+                                continue;
+                            }
                         }
+                        toFetch.push(it);
                     }
 
-                    updateUI(`Scanning faces in "${displayName}" (${pi + 1}/${selectedPeople.length})...`, pi, displayName, doneInPerson, Math.max(1, items.length));
+                    updateUI(pi, displayName, doneInPerson, Math.max(1, items.length));
 
                     const worker = async () => {
                         while (nextIndex < toFetch.length && !this._scanStopped) {
@@ -1532,11 +1706,19 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                                     payload = await window.TimTools.API.makeRequest('fDcn4b', [it.mediaKey]);
                                 } catch (err2) {
                                     logger.warn(`fDcn4b failed for [${it.mediaKey}]:`, err2);
-                                    totalErrors++;
+                                    failedItems.push({ clusterId: person.clusterId, item: it });
                                     doneInPerson++;
-                                    totalPhotosProcessed++;
+                                    totalItemsProcessed++;
                                     continue;
                                 }
+                            }
+
+                            if (payload === null) {
+                                // Treat null RPC response as failure (do NOT mark scanned: true)
+                                failedItems.push({ clusterId: person.clusterId, item: it });
+                                doneInPerson++;
+                                totalItemsProcessed++;
+                                continue;
                             }
 
                             const parsed = this.parseFaceBoxesForCluster(payload, person.clusterId);
@@ -1563,21 +1745,31 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                                     facePxH,
                                     otherPeopleCount: parsed.otherPeopleCount || 0,
                                     fileExt: parsed.fileExt || '',
-                                    isArchived: Boolean(it.isArchived)
+                                    isArchived: Boolean(it.isArchived),
+                                    mediaType: it.mediaType || 'photo'
                                 };
-                                allFaces.push(record);
+                                if (!isRetryRun || !allFaces.some((f) => f.id === record.id)) {
+                                    allFaces.push(record);
+                                }
                                 pendingSaveBatch.push(record);
                             }
 
-                            doneInPerson++;
-                            totalPhotosProcessed++;
+                            // Mark valid 200 OK response as scanned (even when 0 boxes returned)
+                            pendingScannedBatch.push({
+                                id: `${person.clusterId}|${it.mediaKey}`,
+                                clusterId: person.clusterId,
+                                mediaKey: it.mediaKey,
+                                mediaType: it.mediaType || 'photo',
+                                scanned: true,
+                                faceCount: parsed.boxes.length
+                            });
 
-                            if (pendingSaveBatch.length >= SAVE_INTERVAL) {
-                                const chunk = pendingSaveBatch.splice(0, pendingSaveBatch.length);
-                                await CropperDB.putFaces(chunk).catch(() => {});
-                            }
+                            doneInPerson++;
+                            totalItemsProcessed++;
+
+                            await flushBatches(false);
                             if (doneInPerson % 3 === 0 || doneInPerson === items.length) {
-                                updateUI(`Scanning faces in "${displayName}" (${pi + 1}/${selectedPeople.length})...`, pi, displayName, doneInPerson, Math.max(1, items.length));
+                                updateUI(pi, displayName, doneInPerson, Math.max(1, items.length));
                             }
                             // Gentle pacing to avoid hitting rate limits on large libraries
                             await new Promise((r) => setTimeout(r, 30));
@@ -1588,8 +1780,13 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     await Promise.all(workers);
                 }
 
-                if (pendingSaveBatch.length > 0) {
-                    await CropperDB.putFaces(pendingSaveBatch.splice(0, pendingSaveBatch.length)).catch(() => {});
+                await flushBatches(true);
+
+                // Persist measured scan throughput for realistic initial ETAs next time
+                const totalElapsedSec = (performance.now() - scanStartAt) / 1000;
+                const totalFresh = totalItemsProcessed - reusedCount;
+                if (totalFresh >= 10 && totalElapsedSec >= 1) {
+                    this._lastScanItemsPerSec = Math.max(1, Math.min(200, totalFresh / totalElapsedSec));
                 }
 
                 // Persist snapshot metadata
@@ -1597,7 +1794,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     savedAt: Date.now(),
                     faceCount: allFaces.length,
                     people: resultPeople,
-                    settings: { ...this._viewSettings }
+                    settings: { ...this._viewSettings },
+                    lastScanItemsPerSec: this._lastScanItemsPerSec
                 }).catch((err) => logger.warn('Failed to save snapshot:', err));
 
                 await this.refreshSavedSummary();
@@ -1607,13 +1805,54 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this.closeProgressModal();
             }
 
+            if (failedClusters.length > 0 || failedItems.length > 0) {
+                this._failedScanTasks = { failedClusters, failedItems, includeVideos };
+            } else {
+                this._failedScanTasks = null;
+            }
+
             if (resultPeople.length > 0) {
                 this._viewerPeople = resultPeople;
                 this._viewerFaces = allFaces;
                 this.openViewer();
             } else {
-                this.showToast('No faces scanned', true);
+                this.showToast('No items scanned', true);
             }
+        },
+
+        retryFailedScanItems: async function () {
+            const tasks = this._failedScanTasks;
+            if (!tasks || this._isScanning) return;
+
+            const retryPeopleMap = new Map();
+            const retryOnlyItems = new Map();
+
+            for (const p of tasks.failedClusters) {
+                retryPeopleMap.set(p.clusterId, p);
+            }
+            for (const entry of tasks.failedItems) {
+                const person = this._viewerPeople.find((p) => p.clusterId === entry.clusterId)
+                    || this._peopleMap.get(entry.clusterId);
+                if (!person) continue;
+                retryPeopleMap.set(entry.clusterId, person);
+                if (!retryOnlyItems.has(entry.clusterId)) {
+                    retryOnlyItems.set(entry.clusterId, []);
+                }
+                retryOnlyItems.get(entry.clusterId).push(entry.item);
+            }
+
+            const peopleList = Array.from(retryPeopleMap.values());
+            if (peopleList.length === 0) {
+                this._failedScanTasks = null;
+                this.renderRetryBanner();
+                return;
+            }
+
+            await this.startScanning(peopleList, {
+                incremental: true,
+                includeVideos: tasks.includeVideos,
+                retryOnlyItems
+            });
         },
 
         openProgressModal: function (peopleCount) {
@@ -1625,16 +1864,34 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 <div class="gp-fc-modal-box gp-fc-progress-box" role="dialog" aria-modal="true">
                     <div class="gp-fc-modal-header">
                         <div class="gp-fc-modal-icon is-spinning">${SPINNER_SVG}</div>
-                        <div>
-                            <h2 class="gp-fc-modal-title">Scanning ${peopleCount} ${peopleCount === 1 ? 'person' : 'people'}...</h2>
-                            <p class="gp-fc-modal-subtitle gp-fc-prog-phase">Preparing...</p>
+                        <div style="min-width:0;flex:1;">
+                            <h2 class="gp-fc-modal-title gp-fc-prog-title">Scanning ${formatCount(peopleCount)} ${peopleCount === 1 ? 'person' : 'people'}...</h2>
                         </div>
                     </div>
-                    <div class="gp-fc-prog-bar">
-                        <div class="gp-fc-prog-bar-fill" style="width: 2%;"></div>
+
+                    <div class="gp-fc-prog-section">
+                        <div class="gp-fc-prog-meta">
+                            <span class="gp-fc-prog-total-pct">0%</span>
+                            <span class="gp-fc-prog-total-count">0/${formatCount(peopleCount)} people</span>
+                            <span class="gp-fc-prog-eta gp-fc-prog-total-eta">total left: calculating...</span>
+                        </div>
+                        <div class="gp-fc-prog-bar">
+                            <div class="gp-fc-prog-bar-fill gp-fc-prog-total-fill" style="width: 1%;"></div>
+                        </div>
                     </div>
-                    <div class="gp-fc-prog-stats"></div>
-                    <div class="gp-fc-prog-eta"></div>
+
+                    <div class="gp-fc-prog-section gp-fc-prog-person-block" style="display:${peopleCount > 1 ? '' : 'none'};">
+                        <div class="gp-fc-prog-person-name">Preparing...</div>
+                        <div class="gp-fc-prog-meta">
+                            <span class="gp-fc-prog-person-pct">0%</span>
+                            <span class="gp-fc-prog-person-count">0/0 items</span>
+                            <span class="gp-fc-prog-eta gp-fc-prog-person-eta">left: calculating...</span>
+                        </div>
+                        <div class="gp-fc-prog-bar">
+                            <div class="gp-fc-prog-bar-fill gp-fc-prog-person-fill" style="width: 1%;"></div>
+                        </div>
+                    </div>
+
                     <div class="gp-fc-modal-footer">
                         <button type="button" class="gp-fc-pill-btn" data-action="pause">Pause</button>
                         <button type="button" class="gp-fc-pill-btn is-primary" data-action="stop">Stop &amp; view</button>
@@ -2253,12 +2510,61 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 <main class="gp-fc-viewer-body" id="gpFcViewerBody"></main>
             `;
 
+            const retryBanner = document.createElement('div');
+            retryBanner.className = 'gp-fc-retry-banner';
+            retryBanner.id = 'gpFcRetryBanner';
+            retryBanner.style.display = 'none';
+            retryBanner.innerHTML = `
+                <span class="gp-fc-retry-text"></span>
+                <div class="gp-fc-retry-actions">
+                    <button type="button" class="gp-fc-pill-btn is-primary" data-action="retry">Retry failed</button>
+                    <button type="button" class="gp-fc-pill-btn is-ghost" data-action="dismiss">Dismiss</button>
+                </div>
+            `;
+            retryBanner.addEventListener('click', (e) => {
+                const btn = e.target.closest('[data-action]');
+                if (!btn) return;
+                const action = btn.getAttribute('data-action');
+                if (action === 'retry') {
+                    this.retryFailedScanItems();
+                } else if (action === 'dismiss') {
+                    this._failedScanTasks = null;
+                    this.renderRetryBanner();
+                }
+            });
+            overlay.insertBefore(retryBanner, overlay.querySelector('#gpFcViewerBody'));
+
             document.documentElement.classList.add('gp-fc-no-scroll');
             document.body.appendChild(overlay);
             this._viewerEl = overlay;
 
+            this.renderRetryBanner();
             this.wireViewerControls(overlay);
             this.renderViewerBody();
+        },
+
+        renderRetryBanner: function () {
+            if (!this._viewerEl) return;
+            const banner = this._viewerEl.querySelector('#gpFcRetryBanner');
+            if (!banner) return;
+            const t = this._failedScanTasks;
+            const totalFailed = t ? (t.failedClusters.length + t.failedItems.length) : 0;
+            if (totalFailed === 0) {
+                banner.style.display = 'none';
+                return;
+            }
+            const textEl = banner.querySelector('.gp-fc-retry-text');
+            if (textEl) {
+                const parts = [];
+                if (t.failedClusters.length > 0) {
+                    parts.push(`${formatCount(t.failedClusters.length)} cluster${t.failedClusters.length === 1 ? '' : 's'}`);
+                }
+                if (t.failedItems.length > 0) {
+                    parts.push(`${formatCount(t.failedItems.length)} item${t.failedItems.length === 1 ? '' : 's'}`);
+                }
+                textEl.textContent = `Scan finished with ${parts.join(' and ')} failed to load.`;
+            }
+            banner.style.display = 'flex';
         },
 
         closeViewer: function () {
@@ -2267,6 +2573,8 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 this._gridObserver = null;
             }
             this._rowVirtualizers.clear();
+            this._rowTableState = null;
+            this._sizeAnchor = null;
             this._selectedFaceKeys.clear();
             this._lastSelectedFaceRef = null;
             if (this._viewerEl) {
@@ -2429,25 +2737,77 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             marginInput.addEventListener('change', () => this.persistViewSettings());
 
             const sizeInput = overlay.querySelector('#gpFcViewSize');
-            sizeInput.addEventListener('input', () => {
-                this._viewSettings.cardSize = Number(sizeInput.value) || 140;
-                overlay.style.setProperty('--fc-card-size', `${this._viewSettings.cardSize}px`);
-                if (this._viewSettings.viewMode === 'table' && this._sizeResizeRafId === null) {
-                    this._sizeResizeRafId = requestAnimationFrame(() => {
-                        this._sizeResizeRafId = null;
-                        if (this._viewerEl && this._viewSettings.viewMode === 'table') {
-                            const bodyEl = this._viewerEl.querySelector('#gpFcViewerBody');
-                            if (bodyEl) this.renderVirtualizedRowsMode(bodyEl, this._preparedRows);
+            const captureSizeAnchor = () => {
+                const bodyEl = overlay.querySelector('#gpFcViewerBody');
+                if (!bodyEl) return;
+                if (this._viewSettings.viewMode === 'table' && this._rowTableState) {
+                    const oldRowH = this._rowTableState.rowHeight;
+                    const centerY = bodyEl.scrollTop + (bodyEl.clientHeight || window.innerHeight) / 2;
+                    this._sizeAnchor = { mode: 'table', rowFloat: centerY / Math.max(1, oldRowH) };
+                } else if (this._viewSettings.viewMode === 'grid') {
+                    const vH = bodyEl.clientHeight || window.innerHeight;
+                    const centerY = bodyEl.scrollTop + vH / 2;
+                    const sections = bodyEl.querySelectorAll('.gp-fc-person-section');
+                    let anchorEl = null;
+                    for (const sec of sections) {
+                        const top = sec.offsetTop;
+                        const bottom = top + sec.offsetHeight;
+                        if (bottom >= centerY) {
+                            anchorEl = sec;
+                            break;
                         }
-                    });
+                    }
+                    if (!anchorEl && sections.length > 0) anchorEl = sections[sections.length - 1];
+                    if (anchorEl) {
+                        this._sizeAnchor = {
+                            mode: 'grid',
+                            el: anchorEl,
+                            frac: (centerY - anchorEl.offsetTop) / Math.max(1, anchorEl.offsetHeight)
+                        };
+                    }
+                }
+            };
+            sizeInput.addEventListener('pointerdown', captureSizeAnchor);
+            sizeInput.addEventListener('mousedown', captureSizeAnchor);
+            sizeInput.addEventListener('input', () => {
+                if (!this._sizeAnchor) captureSizeAnchor();
+                const nextSize = Number(sizeInput.value) || 140;
+                this._viewSettings.cardSize = nextSize;
+                if (this._viewSettings.viewMode === 'table') {
+                    overlay.style.setProperty('--fc-card-size', `${nextSize}px`);
+                    if (this._sizeResizeRafId === null) {
+                        this._sizeResizeRafId = requestAnimationFrame(() => {
+                            this._sizeResizeRafId = null;
+                            if (!this._viewerEl || this._viewSettings.viewMode !== 'table') return;
+                            const bodyEl = this._viewerEl.querySelector('#gpFcViewerBody');
+                            if (!bodyEl) return;
+                            if (this._rowTableState) {
+                                this._rowTableState.updateCardSize(nextSize, this._sizeAnchor);
+                            } else {
+                                this.renderVirtualizedRowsMode(bodyEl, this._preparedRows);
+                            }
+                        });
+                    }
+                } else {
+                    const bodyEl = overlay.querySelector('#gpFcViewerBody');
+                    const anchor = this._sizeAnchor;
+                    overlay.style.setProperty('--fc-card-size', `${nextSize}px`);
+                    if (bodyEl && anchor && anchor.mode === 'grid' && anchor.el && bodyEl.contains(anchor.el)) {
+                        const vH = bodyEl.clientHeight || window.innerHeight;
+                        const nextCenterY = anchor.el.offsetTop + anchor.frac * Math.max(1, anchor.el.offsetHeight);
+                        bodyEl.scrollTop = Math.max(0, nextCenterY - vH / 2);
+                    }
                 }
             });
             sizeInput.addEventListener('change', () => {
-                this.persistViewSettings();
-                if (this._viewSettings.viewMode === 'table') {
-                    const bodyEl = overlay.querySelector('#gpFcViewerBody');
-                    if (bodyEl) this.renderVirtualizedRowsMode(bodyEl, this._preparedRows);
+                if (this._viewSettings.viewMode === 'table' && this._rowTableState) {
+                    this._rowTableState.updateCardSize(this._viewSettings.cardSize, this._sizeAnchor);
                 }
+                this._sizeAnchor = null;
+                this.persistViewSettings();
+            });
+            sizeInput.addEventListener('pointerup', () => {
+                this._sizeAnchor = null;
             });
 
             // Batch bar actions
@@ -2626,7 +2986,95 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return entry.type === 'group' ? entry.faces.length : 1;
         },
 
-        buildFaceCardHtml: function (face, personUrlPrefix, sameCountMap) {
+        getEntryKey: function (entry) {
+            if (!entry || !Array.isArray(entry.faces)) return '';
+            return entry.faces.length === 1 ? entry.faces[0].id : entry.faces.map((f) => f.id).join('~');
+        },
+
+        captureViewerScrollAnchor: function (body) {
+            if (!body) return null;
+            const vH = body.clientHeight || window.innerHeight;
+            const centerY = body.scrollTop + vH / 2;
+
+            if (body.classList.contains('is-table') && this._rowTableState) {
+                const rowH = Math.max(1, this._rowTableState.rowHeight);
+                const rows = this._rowTableState.rows || this._preparedRows || [];
+                const idx = Math.max(0, Math.min(rows.length - 1, Math.floor(centerY / rowH)));
+                const row = rows[idx];
+                return {
+                    mode: 'table',
+                    clusterId: row ? row.person.clusterId : null,
+                    rowFrac: Math.max(0, Math.min(1, (centerY - idx * rowH) / rowH)),
+                    scrollTop: body.scrollTop,
+                    scrollLeft: body.scrollLeft
+                };
+            }
+
+            if (body.classList.contains('is-grid')) {
+                const sections = body.querySelectorAll('.gp-fc-person-section');
+                let anchorEl = null;
+                for (const sec of sections) {
+                    if (sec.offsetTop + sec.offsetHeight >= centerY) {
+                        anchorEl = sec;
+                        break;
+                    }
+                }
+                if (!anchorEl && sections.length > 0) anchorEl = sections[sections.length - 1];
+                if (anchorEl) {
+                    return {
+                        mode: 'grid',
+                        clusterId: anchorEl.dataset.clusterId || null,
+                        secFrac: (centerY - anchorEl.offsetTop) / Math.max(1, anchorEl.offsetHeight),
+                        scrollTop: body.scrollTop
+                    };
+                }
+            }
+
+            return { mode: 'raw', scrollTop: body.scrollTop, scrollLeft: body.scrollLeft };
+        },
+
+        restoreViewerScrollAnchor: function (body, anchor, rows, rowHeight) {
+            if (!body || !anchor) return;
+            const vH = body.clientHeight || window.innerHeight;
+
+            if (anchor.mode === 'table') {
+                let targetTop = anchor.scrollTop || 0;
+                if (anchor.clusterId && Array.isArray(rows) && rows.length > 0 && rowHeight > 0) {
+                    const idx = rows.findIndex((r) => r.person.clusterId === anchor.clusterId);
+                    if (idx !== -1) {
+                        const frac = Number.isFinite(anchor.rowFrac) ? anchor.rowFrac : 0.5;
+                        targetTop = (idx + frac) * rowHeight - vH / 2;
+                    }
+                }
+                body.scrollTop = Math.max(0, targetTop);
+                if (Number.isFinite(anchor.scrollLeft)) {
+                    body.scrollLeft = Math.max(0, anchor.scrollLeft);
+                }
+                return;
+            }
+
+            if (anchor.mode === 'grid') {
+                let targetTop = anchor.scrollTop || 0;
+                if (anchor.clusterId) {
+                    const sec = body.querySelector(`.gp-fc-person-section[data-cluster-id="${CSS.escape(anchor.clusterId)}"]`);
+                    if (sec) {
+                        const frac = Number.isFinite(anchor.secFrac) ? anchor.secFrac : 0.5;
+                        targetTop = sec.offsetTop + frac * Math.max(1, sec.offsetHeight) - vH / 2;
+                    }
+                }
+                body.scrollTop = Math.max(0, targetTop);
+                return;
+            }
+
+            if (Number.isFinite(anchor.scrollTop)) {
+                body.scrollTop = Math.max(0, anchor.scrollTop);
+            }
+            if (Number.isFinite(anchor.scrollLeft)) {
+                body.scrollLeft = Math.max(0, anchor.scrollLeft);
+            }
+        },
+
+        buildFaceCardHtml: function (face, personUrlPrefix, sameCountMap, lazyLoad = true) {
             const crop = this.computeCropStyle(face);
             const imgUrl = formatFacePhotoUrl(face.baseUrl, crop.cropW, crop.cropH, face.photoW, face.photoH);
             const badge = this.getBadgeInfo(face, sameCountMap);
@@ -2638,12 +3086,13 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             const selKey = `${face.clusterId}|${face.mediaKey}`;
             const isSel = this._selectedFaceKeys.has(selKey);
             const tooltip = `${face.facePxW}×${face.facePxH} px${dateTitle ? ` · ${dateTitle}` : ''}`;
+            const lazyAttr = lazyLoad ? 'loading="lazy" ' : '';
 
             return `
                 <div class="gp-fc-card ${isSel ? 'is-batch-selected' : ''}" data-face-id="${escapeHtml(face.id)}" data-cluster-id="${escapeHtml(face.clusterId)}" data-media-key="${escapeHtml(face.mediaKey)}" data-sel-key="${escapeHtml(selKey)}" data-photo-url="${escapeHtml(photoUrl)}" title="${escapeHtml(tooltip)}">
                     <div class="gp-fc-card-inner">
                         <div class="gp-fc-crop-frame" style="${crop.frameStyle}">
-                            <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" loading="lazy" decoding="async" alt="">
+                            <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" ${lazyAttr}decoding="async" alt="">
                         </div>
                     </div>
                     ${badgeHtml}
@@ -2653,11 +3102,12 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             `;
         },
 
-        buildFaceGroupHtml: function (faces, personUrlPrefix, sameCountMap) {
+        buildFaceGroupHtml: function (faces, personUrlPrefix, sameCountMap, lazyLoad = true) {
             const lead = faces[0];
             const photoUrl = personUrlPrefix ? `${personUrlPrefix}/photo/${lead.mediaKey}` : '';
             const selKey = `${lead.clusterId}|${lead.mediaKey}`;
             const isSel = this._selectedFaceKeys.has(selKey);
+            const lazyAttr = lazyLoad ? 'loading="lazy" ' : '';
             const slotsHtml = faces.map((face) => {
                 const crop = this.computeCropStyle(face);
                 const imgUrl = formatFacePhotoUrl(face.baseUrl, crop.cropW, crop.cropH, face.photoW, face.photoH);
@@ -2668,7 +3118,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 return `
                     <div class="gp-fc-group-slot" data-face-id="${escapeHtml(face.id)}">
                         <div class="gp-fc-crop-frame" style="${crop.frameStyle}">
-                            <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" loading="lazy" decoding="async" alt="">
+                            <img class="gp-fc-crop-img" src="${escapeHtml(imgUrl)}" style="${crop.imgStyle}" ${lazyAttr}decoding="async" alt="">
                         </div>
                         ${badgeHtml}
                     </div>
@@ -2732,24 +3182,38 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             return this._urlPrefixCache.get(cid);
         },
 
+        updateViewerStatsEl: function () {
+            if (!this._viewerEl) return;
+            const statsEl = this._viewerEl.querySelector('#gpFcViewerStats');
+            if (!statsEl) return;
+            const hideArchived = Boolean(this._viewSettings.hideArchived);
+            let visibleFacesTotal = 0;
+            const visiblePeople = new Set();
+            for (const f of this._viewerFaces) {
+                if (hideArchived && f.isArchived) continue;
+                visibleFacesTotal++;
+                visiblePeople.add(f.clusterId);
+            }
+            const peopleCount = hideArchived ? visiblePeople.size : this._preparedRows.length;
+            statsEl.textContent = `${formatCount(visibleFacesTotal)} ${visibleFacesTotal === 1 ? 'item' : 'items'} · ${formatCount(peopleCount)} people`;
+        },
+
         renderViewerBody: function ({ resortPeople = false } = {}) {
             if (!this._viewerEl) return;
             const body = this._viewerEl.querySelector('#gpFcViewerBody');
-            const statsEl = this._viewerEl.querySelector('#gpFcViewerStats');
             if (!body) return;
 
-            if (this._gridObserver) {
-                this._gridObserver.disconnect();
-                this._gridObserver = null;
-            }
-            this._rowVirtualizers.clear();
-
-            const { rows, visibleFacesTotal } = this.prepareViewerRows(resortPeople);
-            if (statsEl) {
-                statsEl.textContent = `${visibleFacesTotal.toLocaleString()} ${visibleFacesTotal === 1 ? 'item' : 'items'} · ${rows.length} people`;
-            }
+            const anchor = this.captureViewerScrollAnchor(body);
+            const { rows } = this.prepareViewerRows(resortPeople);
+            this.updateViewerStatsEl();
 
             if (rows.length === 0) {
+                if (this._gridObserver) {
+                    this._gridObserver.disconnect();
+                    this._gridObserver = null;
+                }
+                this._rowVirtualizers.clear();
+                this._rowTableState = null;
                 body.className = 'gp-fc-viewer-body';
                 body.innerHTML = `<div class="gp-fc-empty">${this._viewSettings.hideArchived ? 'No non-archived items to display.' : 'No people to display.'}</div>`;
                 this.syncBatchToolbar();
@@ -2757,75 +3221,89 @@ window.TimTools.Modules = window.TimTools.Modules || {};
             }
 
             if (this._viewSettings.viewMode === 'table') {
-                this.renderVirtualizedRowsMode(body, rows);
+                if (this._rowTableState && body.classList.contains('is-table')) {
+                    this._rowTableState.reconcileRows(rows, anchor);
+                } else {
+                    if (this._gridObserver) {
+                        this._gridObserver.disconnect();
+                        this._gridObserver = null;
+                    }
+                    this._rowVirtualizers.clear();
+                    this.renderVirtualizedRowsMode(body, rows, anchor);
+                }
             } else {
-                this.renderLazyGridMode(body, rows);
+                this._rowTableState = null;
+                this._rowVirtualizers.clear();
+                if (body.classList.contains('is-grid') && body.querySelector('.gp-fc-person-section')) {
+                    this.reconcileGridMode(body, rows, anchor);
+                } else {
+                    if (this._gridObserver) {
+                        this._gridObserver.disconnect();
+                        this._gridObserver = null;
+                    }
+                    this.renderLazyGridMode(body, rows, anchor);
+                }
             }
             this.syncBatchToolbar();
         },
 
-        // True 2D virtualization for Rows mode (vertical windowing + horizontal windowing on long rows)
-        renderVirtualizedRowsMode: function (body, rows) {
-            const cardSize = Number(this._viewSettings.cardSize) || 140;
+        // Keyed 2D virtualization for Rows mode:
+        // - All person name shells stay in DOM for native Ctrl+F search.
+        // - Heavy face crop slots are reconciled by entryKey (zero flicker/black squares on scroll, delete, sort, rename, or sync).
+        // - Spacer width matches the widest row so sticky left column never disappears.
+        // - Overscan adapts to measured rolling scroll frame time (never evicts visible items).
+        renderVirtualizedRowsMode: function (body, initialRows, initialAnchor = null) {
             const gap = 8;
-            const rowHeight = Math.max(cardSize + 18, 126);
-            const totalHeight = rows.length * rowHeight;
+            const leftColW = 136;
+            const facesMarginL = 12;
+            const facesMarginR = 16;
+            let rows = initialRows;
+            let cardSize = Number(this._viewSettings.cardSize) || 140;
+            let rowHeight = Math.max(cardSize + 18, 132);
 
-            body.className = 'gp-fc-viewer-body is-table';
-            body.innerHTML = `<div class="gp-fc-vtable-spacer" style="height:${totalHeight}px;"></div>`;
-            const spacer = body.querySelector('.gp-fc-vtable-spacer');
-            const mountedRows = new Map(); // rowIndex -> rowEl
+            const cores = Number(navigator.hardwareConcurrency) || 4;
+            let vOverscan = cores <= 2 ? 2 : 4;
+            let hOverscan = cores <= 2 ? 3 : 6;
+            let frameTimeEma = 12;
+            let lastScrollFrameAt = 0;
 
-            const renderRowCardsWindow = (rowEl, rowData, viewLeft, viewWidth) => {
-                const facesEl = rowEl.querySelector('.gp-fc-col-faces');
-                if (!facesEl) return;
-                const entries = rowData.entries;
-                if (entries.length === 0) {
-                    facesEl.innerHTML = '<span class="gp-fc-no-faces">No faces</span>';
-                    return;
-                }
-
-                // Compute X offsets once per row
-                if (!rowData._offsets || rowData._offsetsSize !== cardSize) {
-                    const offsets = new Array(entries.length);
-                    let x = 0;
-                    for (let i = 0; i < entries.length; i++) {
-                        const span = this.getEntrySpan(entries[i]);
-                        const w = span * cardSize + (span - 1) * gap;
-                        offsets[i] = { x, w };
-                        x += w + gap;
+            const computeAllRowMetrics = (size) => {
+                let maxFacesW = 0;
+                for (let r = 0; r < rows.length; r++) {
+                    const rowData = rows[r];
+                    const entries = rowData.entries;
+                    if (!rowData._offsets || rowData._offsetsSize !== size) {
+                        const offsets = new Array(entries.length);
+                        let x = 0;
+                        for (let i = 0; i < entries.length; i++) {
+                            const span = this.getEntrySpan(entries[i]);
+                            const w = span * size + (span - 1) * gap;
+                            offsets[i] = { x, w };
+                            x += w + gap;
+                        }
+                        rowData._offsets = offsets;
+                        rowData._totalFacesW = Math.max(0, x - gap);
+                        rowData._offsetsSize = size;
                     }
-                    rowData._offsets = offsets;
-                    rowData._totalFacesW = Math.max(0, x - gap);
-                    rowData._offsetsSize = cardSize;
+                    if (rowData._totalFacesW > maxFacesW) {
+                        maxFacesW = rowData._totalFacesW;
+                    }
                 }
-
-                const totalW = rowData._totalFacesW;
-                facesEl.style.width = `${totalW}px`;
-                facesEl.style.height = `${cardSize}px`;
-
-                // Use windowing for rows > 20 entries
-                const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
-                const startX = Math.max(0, viewLeft - 136 - cardSize * 4);
-                const endX = viewLeft + viewWidth + cardSize * 4;
-
-                let html = '';
-                const offsets = rowData._offsets;
-                const shouldWindow = entries.length > 20;
-                for (let i = 0; i < entries.length; i++) {
-                    const { x, w } = offsets[i];
-                    if (shouldWindow && (x + w < startX || x > endX)) continue;
-                    const e = entries[i];
-                    const inner = e.type === 'group'
-                        ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
-                        : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap);
-                    html += `<div class="gp-fc-vslot" style="left:${x}px;width:${w}px;">${inner}</div>`;
-                }
-                facesEl.innerHTML = html;
+                const vW = body.clientWidth || window.innerWidth;
+                return Math.max(vW, leftColW + facesMarginL + maxFacesW + facesMarginR);
             };
 
-            const mountRow = (idx) => {
-                const rowData = rows[idx];
+            const totalHeight = rows.length * rowHeight;
+            const initialSpacerW = computeAllRowMetrics(cardSize);
+
+            body.className = 'gp-fc-viewer-body is-table';
+            body.innerHTML = `<div class="gp-fc-vtable-spacer" style="height:${totalHeight}px;width:${initialSpacerW}px;"></div>`;
+            const spacer = body.querySelector('.gp-fc-vtable-spacer');
+
+            const stateByCluster = new Map(); // clusterId -> rowState
+            let rowStates = new Array(rows.length);
+
+            const createRowState = (rowData, idx) => {
                 const { person, count } = rowData;
                 const prefix = this.getPersonPrefixCached(person.clusterId);
                 const name = person.name || 'Unnamed face';
@@ -2840,7 +3318,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 rowEl.innerHTML = `
                     <div class="gp-fc-col-person">
                         <a class="gp-fc-row-avatar-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="Open ${escapeHtml(name)} in Google Photos">
-                            <div class="gp-fc-row-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
+                            <div class="gp-fc-row-avatar" data-avatar-url="${escapeHtml(avatarUrl)}"></div>
                         </a>
                         <div class="gp-fc-row-name-wrap">
                             <a class="gp-fc-person-link gp-fc-row-name" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(name)}"${nameStyle}>${escapeHtml(name)}</a>
@@ -2848,11 +3326,156 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                         </div>
                         <span class="gp-fc-person-meta">${count} ${count === 1 ? 'item' : 'items'}</span>
                     </div>
-                    <div class="gp-fc-col-faces is-virtual"></div>
+                    <div class="gp-fc-col-faces is-virtual" style="width:${rowData._totalFacesW}px;height:${cardSize}px;"></div>
                 `;
-                spacer.appendChild(rowEl);
-                mountedRows.set(idx, rowEl);
-                renderRowCardsWindow(rowEl, rowData, body.scrollLeft, body.clientWidth || window.innerWidth);
+                return {
+                    clusterId: person.clusterId,
+                    rowEl,
+                    avatarEl: rowEl.querySelector('.gp-fc-row-avatar'),
+                    avatarUrl,
+                    avatarLoaded: false,
+                    nameEl: rowEl.querySelector('.gp-fc-row-name'),
+                    metaEl: rowEl.querySelector('.gp-fc-person-meta'),
+                    facesEl: rowEl.querySelector('.gp-fc-col-faces'),
+                    slotEls: new Map(), // entryKey -> HTMLElement
+                    emptyNoteEl: null
+                };
+            };
+
+            const updateRowMetaInPlace = (state, rowData, idx) => {
+                const { person, count } = rowData;
+                const name = person.name || 'Unnamed face';
+                state.rowEl.style.top = `${idx * rowHeight}px`;
+                state.rowEl.style.height = `${rowHeight}px`;
+                state.facesEl.style.width = `${rowData._totalFacesW}px`;
+                state.facesEl.style.height = `${cardSize}px`;
+                if (state.nameEl) {
+                    if (state.nameEl.textContent !== name) state.nameEl.textContent = name;
+                    state.nameEl.title = name;
+                    state.nameEl.style.color = person.name ? '' : (this._unnamedColor || '#FF5252');
+                }
+                if (state.metaEl) {
+                    const metaText = `${count} ${count === 1 ? 'item' : 'items'}`;
+                    if (state.metaEl.textContent !== metaText) state.metaEl.textContent = metaText;
+                }
+                const nextAvatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+                if (nextAvatarUrl !== state.avatarUrl) {
+                    state.avatarUrl = nextAvatarUrl;
+                    state.avatarEl?.setAttribute('data-avatar-url', nextAvatarUrl);
+                    if (state.avatarLoaded && state.avatarEl) {
+                        state.avatarEl.style.backgroundImage = nextAvatarUrl ? `url('${nextAvatarUrl.replace(/'/g, "\\'")}')` : '';
+                    }
+                }
+            };
+
+            // Mount lightweight row shells with person names ALWAYS in DOM for Ctrl+F
+            const frag = document.createDocumentFragment();
+            for (let idx = 0; idx < rows.length; idx++) {
+                const st = createRowState(rows[idx], idx);
+                rowStates[idx] = st;
+                stateByCluster.set(st.clusterId, st);
+                frag.appendChild(st.rowEl);
+            }
+            spacer.appendChild(frag);
+
+            const createSlotEl = (entry, x, w, prefix) => {
+                const slot = document.createElement('div');
+                slot.className = 'gp-fc-vslot';
+                slot.style.left = `${x}px`;
+                slot.style.width = `${w}px`;
+                slot.innerHTML = entry.type === 'group'
+                    ? this.buildFaceGroupHtml(entry.faces, prefix, this._sameCountMap, false)
+                    : this.buildFaceCardHtml(entry.faces[0], prefix, this._sameCountMap, false);
+                return slot;
+            };
+
+            const clearRowSlots = (state) => {
+                if (state.slotEls.size > 0) {
+                    for (const el of state.slotEls.values()) el.remove();
+                    state.slotEls.clear();
+                }
+                if (state.emptyNoteEl) {
+                    state.emptyNoteEl.remove();
+                    state.emptyNoteEl = null;
+                }
+            };
+
+            const reconcileRowSlots = (idx, viewLeft, viewWidth) => {
+                const rowData = rows[idx];
+                const state = rowStates[idx];
+                const facesEl = state.facesEl;
+                const entries = rowData.entries;
+
+                if (!state.avatarLoaded && state.avatarEl) {
+                    const aUrl = state.avatarEl.getAttribute('data-avatar-url');
+                    if (aUrl) {
+                        state.avatarEl.style.backgroundImage = `url('${aUrl.replace(/'/g, "\\'")}')`;
+                    }
+                    state.avatarLoaded = true;
+                }
+
+                if (entries.length === 0) {
+                    if (state.slotEls.size > 0) {
+                        for (const el of state.slotEls.values()) el.remove();
+                        state.slotEls.clear();
+                    }
+                    if (!state.emptyNoteEl) {
+                        const span = document.createElement('span');
+                        span.className = 'gp-fc-no-faces';
+                        span.textContent = 'No faces';
+                        facesEl.appendChild(span);
+                        state.emptyNoteEl = span;
+                    }
+                    return;
+                }
+
+                if (state.emptyNoteEl) {
+                    state.emptyNoteEl.remove();
+                    state.emptyNoteEl = null;
+                }
+
+                const offsets = rowData._offsets;
+                const startX = Math.max(0, viewLeft - leftColW - facesMarginL - cardSize * hOverscan);
+                const endX = viewLeft + viewWidth + cardSize * hOverscan;
+                const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
+                const shouldWindow = entries.length > 16;
+
+                // Map desired visible entryKeys -> { entry, off }
+                const desiredKeys = new Map();
+                for (let i = 0; i < entries.length; i++) {
+                    const off = offsets[i];
+                    if (shouldWindow && (off.x + off.w < startX || off.x > endX)) continue;
+                    const key = this.getEntryKey(entries[i]);
+                    desiredKeys.set(key, { entry: entries[i], off });
+                }
+
+                // Remove ONLY slots no longer desired (deleted or completely outside buffered window)
+                for (const [key, el] of state.slotEls.entries()) {
+                    if (!desiredKeys.has(key)) {
+                        el.remove();
+                        state.slotEls.delete(key);
+                    }
+                }
+
+                // Update geometry of surviving slots in place; append ONLY newly entered slots
+                let slotFrag = null;
+                for (const [key, { entry, off }] of desiredKeys.entries()) {
+                    const existing = state.slotEls.get(key);
+                    if (existing) {
+                        const targetLeft = `${off.x}px`;
+                        const targetWidth = `${off.w}px`;
+                        if (existing.style.left !== targetLeft) existing.style.left = targetLeft;
+                        if (existing.style.width !== targetWidth) existing.style.width = targetWidth;
+                        continue;
+                    }
+                    const slotEl = createSlotEl(entry, off.x, off.w, prefix);
+                    state.slotEls.set(key, slotEl);
+                    if (!slotFrag) slotFrag = document.createDocumentFragment();
+                    slotFrag.appendChild(slotEl);
+                }
+                if (slotFrag) {
+                    facesEl.appendChild(slotFrag);
+                }
             };
 
             const syncVisibleWindow = () => {
@@ -2860,24 +3483,92 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 const vH = body.clientHeight || window.innerHeight;
                 const sLeft = body.scrollLeft;
                 const vW = body.clientWidth || window.innerWidth;
-                const overscan = 3;
-                const first = Math.max(0, Math.floor(sTop / rowHeight) - overscan);
-                const last = Math.min(rows.length - 1, Math.ceil((sTop + vH) / rowHeight) + overscan);
+                const first = Math.max(0, Math.floor(sTop / rowHeight) - vOverscan);
+                const last = Math.min(rows.length - 1, Math.ceil((sTop + vH) / rowHeight) + vOverscan);
 
-                for (const [idx, el] of mountedRows.entries()) {
-                    if (idx < first || idx > last) {
-                        el.remove();
-                        mountedRows.delete(idx);
-                    }
-                }
-                for (let i = first; i <= last; i++) {
-                    if (!mountedRows.has(i)) {
-                        mountRow(i);
-                    } else if (rows[i].entries.length > 20) {
-                        renderRowCardsWindow(mountedRows.get(i), rows[i], sLeft, vW);
+                for (let i = 0; i < rows.length; i++) {
+                    if (i < first || i > last) {
+                        clearRowSlots(rowStates[i]);
+                    } else {
+                        reconcileRowSlots(i, sLeft, vW);
                     }
                 }
             };
+
+            const reconcileRows = (nextRows, anchor) => {
+                rows = nextRows;
+                const nextSpacerW = computeAllRowMetrics(cardSize);
+                spacer.style.height = `${rows.length * rowHeight}px`;
+                spacer.style.width = `${nextSpacerW}px`;
+
+                const aliveIds = new Set(rows.map((r) => r.person.clusterId));
+                for (const [cid, st] of stateByCluster.entries()) {
+                    if (!aliveIds.has(cid)) {
+                        st.rowEl.remove();
+                        stateByCluster.delete(cid);
+                    }
+                }
+
+                const nextRowStates = new Array(rows.length);
+                let newFrag = null;
+                for (let i = 0; i < rows.length; i++) {
+                    const rowData = rows[i];
+                    const cid = rowData.person.clusterId;
+                    let st = stateByCluster.get(cid);
+                    if (st) {
+                        updateRowMetaInPlace(st, rowData, i);
+                    } else {
+                        st = createRowState(rowData, i);
+                        stateByCluster.set(cid, st);
+                        if (!newFrag) newFrag = document.createDocumentFragment();
+                        newFrag.appendChild(st.rowEl);
+                    }
+                    nextRowStates[i] = st;
+                }
+                if (newFrag) spacer.appendChild(newFrag);
+                rowStates = nextRowStates;
+
+                this.restoreViewerScrollAnchor(body, anchor, rows, rowHeight);
+                syncVisibleWindow();
+            };
+
+            const updateCardSize = (nextSize, anchor) => {
+                const prevRowH = rowHeight;
+                cardSize = Number(nextSize) || 140;
+                rowHeight = Math.max(cardSize + 18, 132);
+
+                const spacerW = computeAllRowMetrics(cardSize);
+                spacer.style.height = `${rows.length * rowHeight}px`;
+                spacer.style.width = `${spacerW}px`;
+
+                // Update every row position and mounted slot geometry IN PLACE (zero image destruction!)
+                for (let i = 0; i < rows.length; i++) {
+                    const state = rowStates[i];
+                    const rowData = rows[i];
+                    state.rowEl.style.top = `${i * rowHeight}px`;
+                    state.rowEl.style.height = `${rowHeight}px`;
+                    state.facesEl.style.width = `${rowData._totalFacesW}px`;
+                    state.facesEl.style.height = `${cardSize}px`;
+                }
+
+                // Keep the center row anchored vertically
+                const vH = body.clientHeight || window.innerHeight;
+                const anchorFloat = (anchor && anchor.mode === 'table' && Number.isFinite(anchor.rowFloat))
+                    ? anchor.rowFloat
+                    : ((body.scrollTop + vH / 2) / Math.max(1, prevRowH));
+                body.scrollTop = Math.max(0, anchorFloat * rowHeight - vH / 2);
+
+                syncVisibleWindow();
+            };
+
+            const tableState = {
+                get rowHeight() { return rowHeight; },
+                get rows() { return rows; },
+                updateCardSize,
+                reconcileRows,
+                syncVisibleWindow
+            };
+            this._rowTableState = tableState;
 
             if (body._fcScrollHandler) {
                 body.removeEventListener('scroll', body._fcScrollHandler);
@@ -2886,17 +3577,187 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 if (this._vScrollRafId !== null) return;
                 this._vScrollRafId = requestAnimationFrame(() => {
                     this._vScrollRafId = null;
-                    if (this._viewerEl && this._viewSettings.viewMode === 'table') {
-                        syncVisibleWindow();
+                    if (!this._viewerEl || this._viewSettings.viewMode !== 'table' || this._rowTableState !== tableState) return;
+                    const now = performance.now();
+                    if (lastScrollFrameAt > 0) {
+                        const dt = now - lastScrollFrameAt;
+                        if (dt < 120) {
+                            frameTimeEma = frameTimeEma * 0.8 + dt * 0.2;
+                            if (frameTimeEma < 14) {
+                                vOverscan = Math.min(6, vOverscan + 1);
+                                hOverscan = Math.min(10, hOverscan + 1);
+                            } else if (frameTimeEma > 26) {
+                                vOverscan = Math.max(2, vOverscan - 1);
+                                hOverscan = Math.max(3, hOverscan - 1);
+                            }
+                        }
                     }
+                    lastScrollFrameAt = now;
+                    syncVisibleWindow();
                 });
             };
             body.addEventListener('scroll', body._fcScrollHandler, { passive: true });
+
+            if (initialAnchor) {
+                this.restoreViewerScrollAnchor(body, initialAnchor, rows, rowHeight);
+            }
             syncVisibleWindow();
         },
 
+        // Reconcile Grid mode IN PLACE: keeps hydrated sections, existing <img> elements, and center scroll anchor!
+        reconcileGridMode: function (body, rows, anchor) {
+            const existingByCluster = new Map();
+            body.querySelectorAll('.gp-fc-person-section').forEach((sec) => {
+                if (sec.dataset.clusterId) {
+                    existingByCluster.set(sec.dataset.clusterId, sec);
+                }
+            });
+
+            const aliveIds = new Set(rows.map((r) => r.person.clusterId));
+            for (const [cid, sec] of existingByCluster.entries()) {
+                if (!aliveIds.has(cid)) {
+                    sec.remove();
+                    existingByCluster.delete(cid);
+                }
+            }
+
+            if (this._gridObserver) {
+                this._gridObserver.disconnect();
+            }
+            const observer = new IntersectionObserver((entries) => {
+                for (const ent of entries) {
+                    if (!ent.isIntersecting) continue;
+                    const sec = ent.target;
+                    if (sec.dataset.hydrated === '1') continue;
+                    const cid = sec.dataset.clusterId;
+                    const rowData = this._preparedRows.find((r) => r.person.clusterId === cid);
+                    if (!rowData) continue;
+                    sec.dataset.hydrated = '1';
+                    const grid = sec.querySelector('.gp-fc-grid');
+                    if (grid) {
+                        const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
+                        grid.innerHTML = rowData.entries.map((e) => {
+                            const key = this.getEntryKey(e);
+                            const html = e.type === 'group'
+                                ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
+                                : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap);
+                            return html.replace('class="gp-fc-card ', `data-entry-key="${escapeHtml(key)}" class="gp-fc-card `);
+                        }).join('') || '<span class="gp-fc-no-faces">No faces found in this cluster.</span>';
+                    }
+                    observer.unobserve(sec);
+                }
+            }, { root: body, rootMargin: '600px 0px' });
+            this._gridObserver = observer;
+
+            const buildSectionEl = (rowData, idx) => {
+                const { person, count, latestTs } = rowData;
+                const prefix = this.getPersonPrefixCached(person.clusterId);
+                const name = person.name || 'Unnamed face';
+                const nameStyle = person.name ? '' : ` style="color:${escapeHtml(this._unnamedColor || '#FF5252')}"`;
+                const avatarUrl = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+                const collapsed = this._collapsedPeople.has(person.clusterId);
+
+                const sec = document.createElement('section');
+                sec.className = `gp-fc-person-section ${collapsed ? 'is-collapsed' : ''}`;
+                sec.dataset.clusterId = person.clusterId;
+                sec.dataset.rowIdx = String(idx);
+                sec.innerHTML = `
+                    <div class="gp-fc-section-header">
+                        <button type="button" class="gp-fc-section-toggle" data-cluster-id="${escapeHtml(person.clusterId)}" aria-label="Collapse/expand">${CHEVRON_SVG}</button>
+                        <div class="gp-fc-section-avatar" style="background-image: url('${escapeHtml(avatarUrl)}')"></div>
+                        <a class="gp-fc-person-link" href="${escapeHtml(prefix)}" target="_blank" rel="noopener noreferrer"${nameStyle}>${escapeHtml(name)}</a>
+                        <button type="button" class="gp-fc-person-edit-btn" data-cluster-id="${escapeHtml(person.clusterId)}" title="Rename or merge cluster" aria-label="Rename or merge">${EDIT_SVG}</button>
+                        <span class="gp-fc-person-meta">${count} ${count === 1 ? 'item' : 'items'}${latestTs ? ` · latest ${escapeHtml(formatShortDate(latestTs))}` : ''}</span>
+                    </div>
+                    <div class="gp-fc-grid"></div>
+                `;
+                return sec;
+            };
+
+            let prevEl = body.querySelector('.gp-fc-grid-controls');
+            rows.forEach((rowData, idx) => {
+                const { person, count, latestTs } = rowData;
+                let sec = existingByCluster.get(person.clusterId);
+                if (!sec) {
+                    sec = buildSectionEl(rowData, idx);
+                    existingByCluster.set(person.clusterId, sec);
+                } else {
+                    sec.dataset.rowIdx = String(idx);
+                    const nameLink = sec.querySelector('.gp-fc-person-link');
+                    const name = person.name || 'Unnamed face';
+                    if (nameLink) {
+                        if (nameLink.textContent !== name) nameLink.textContent = name;
+                        nameLink.style.color = person.name ? '' : (this._unnamedColor || '#FF5252');
+                    }
+                    const metaEl = sec.querySelector('.gp-fc-person-meta');
+                    if (metaEl) {
+                        const metaText = `${count} ${count === 1 ? 'item' : 'items'}${latestTs ? ` · latest ${formatShortDate(latestTs)}` : ''}`;
+                        if (metaEl.textContent !== metaText) metaEl.textContent = metaText;
+                    }
+                    const avatarEl = sec.querySelector('.gp-fc-section-avatar');
+                    if (avatarEl) {
+                        const nextAv = person.avatarUrl || (person.avatarBaseUrl ? formatAvatarUrl(person.avatarBaseUrl, 128) : '');
+                        avatarEl.style.backgroundImage = nextAv ? `url('${nextAv.replace(/'/g, "\\'")}')` : '';
+                    }
+                    if (sec.dataset.hydrated === '1') {
+                        const grid = sec.querySelector('.gp-fc-grid');
+                        if (grid) {
+                            const existingCards = new Map();
+                            grid.querySelectorAll('.gp-fc-card[data-entry-key]').forEach((card) => {
+                                existingCards.set(card.getAttribute('data-entry-key'), card);
+                            });
+                            const prefix = this.getPersonPrefixCached(person.clusterId);
+                            const desiredKeys = new Set();
+                            let prevCard = null;
+                            rowData.entries.forEach((e) => {
+                                const key = this.getEntryKey(e);
+                                desiredKeys.add(key);
+                                let cardEl = existingCards.get(key);
+                                if (!cardEl) {
+                                    const tmp = document.createElement('div');
+                                    const html = e.type === 'group'
+                                        ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
+                                        : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap);
+                                    tmp.innerHTML = html.replace('class="gp-fc-card ', `data-entry-key="${escapeHtml(key)}" class="gp-fc-card `);
+                                    cardEl = tmp.firstElementChild;
+                                }
+                                if (cardEl) {
+                                    const expectedNext = prevCard ? prevCard.nextElementSibling : grid.firstElementChild;
+                                    if (cardEl !== expectedNext) {
+                                        grid.insertBefore(cardEl, expectedNext);
+                                    }
+                                    prevCard = cardEl;
+                                }
+                            });
+                            for (const [k, cardEl] of existingCards.entries()) {
+                                if (!desiredKeys.has(k)) cardEl.remove();
+                            }
+                            const emptySpan = grid.querySelector('.gp-fc-no-faces');
+                            if (rowData.entries.length === 0) {
+                                if (!emptySpan) grid.innerHTML = '<span class="gp-fc-no-faces">No faces found in this cluster.</span>';
+                            } else if (emptySpan) {
+                                emptySpan.remove();
+                            }
+                        }
+                    }
+                }
+
+                const expectedSecNext = prevEl ? prevEl.nextElementSibling : body.firstElementChild;
+                if (sec !== expectedSecNext) {
+                    body.insertBefore(sec, expectedSecNext);
+                }
+                prevEl = sec;
+
+                if (sec.dataset.hydrated !== '1') {
+                    observer.observe(sec);
+                }
+            });
+
+            this.restoreViewerScrollAnchor(body, anchor);
+        },
+
         // Lazy section rendering via IntersectionObserver for Grid mode
-        renderLazyGridMode: function (body, rows) {
+        renderLazyGridMode: function (body, rows, initialAnchor = null) {
             body.className = 'gp-fc-viewer-body is-grid';
             body.innerHTML = '';
 
@@ -2905,18 +3766,20 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     if (!ent.isIntersecting) continue;
                     const sec = ent.target;
                     if (sec.dataset.hydrated === '1') continue;
-                    const idx = Number(sec.dataset.rowIdx);
-                    const rowData = rows[idx];
+                    const cid = sec.dataset.clusterId;
+                    const rowData = this._preparedRows.find((r) => r.person.clusterId === cid);
                     if (!rowData) continue;
                     sec.dataset.hydrated = '1';
                     const grid = sec.querySelector('.gp-fc-grid');
                     if (grid) {
                         const prefix = this.getPersonPrefixCached(rowData.person.clusterId);
-                        grid.innerHTML = rowData.entries.map((e) =>
-                            e.type === 'group'
+                        grid.innerHTML = rowData.entries.map((e) => {
+                            const key = this.getEntryKey(e);
+                            const html = e.type === 'group'
                                 ? this.buildFaceGroupHtml(e.faces, prefix, this._sameCountMap)
-                                : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap)
-                        ).join('') || '<span class="gp-fc-no-faces">No faces found in this cluster.</span>';
+                                : this.buildFaceCardHtml(e.faces[0], prefix, this._sameCountMap);
+                            return html.replace('class="gp-fc-card ', `data-entry-key="${escapeHtml(key)}" class="gp-fc-card `);
+                        }).join('') || '<span class="gp-fc-no-faces">No faces found in this cluster.</span>';
                     }
                     observer.unobserve(sec);
                 }
@@ -2957,6 +3820,9 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                 observer.observe(sec);
             });
             body.appendChild(frag);
+            if (initialAnchor) {
+                this.restoreViewerScrollAnchor(body, initialAnchor);
+            }
         },
 
         // ── Inline Rename / Merge Cluster Modal (fJT8fe) ─────────────
@@ -3627,10 +4493,7 @@ window.TimTools.Modules = window.TimTools.Modules || {};
                     setTimeout(() => el.remove(), 220);
                 }
 
-                const statsEl = this._viewerEl?.querySelector('#gpFcViewerStats');
-                if (statsEl) {
-                    statsEl.textContent = `${this._viewerFaces.length.toLocaleString()} faces · ${this._preparedRows.length} people`;
-                }
+                this.updateViewerStatsEl();
 
                 this.showToast(`Removed from "${personName || 'Unnamed face'}" (wrong person)`);
             } catch (err) {
